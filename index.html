@@ -1,0 +1,3282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c0f14">
+<meta name="description" content="Explore code as a 3D city. Select files or drop a Git diff to trace downstream imports, find candidate tests and export a review report.">
+<meta property="og:title" content="RepoScope · See what a pull request touches">
+<meta property="og:description" content="Turn a repository into a 3D city and trace changes from source files to tests.">
+<meta property="og:image" content="https://rahulwaskale99.github.io/reposcope/images/map-overview.jpg">
+<meta name="author" content="rahulwaskel">
+<title>RepoScope · Interactive code maps</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%235aebc4' d='m16 1 15 8-15 8L1 9zM1 14l15 8 15-8v5l-15 8-15-8z'/%3E%3C/svg%3E">
+<style>* {
+  box-sizing: border-box;
+}
+:root {
+  font:
+    14px/1.45 'Segoe UI',
+    system-ui,
+    sans-serif;
+  color: #e9eef6;
+  background: #0b0d12;
+  --muted: #959fb1;
+  --edge: #252b36;
+  --bg: #10131a;
+  --high: #191e28;
+  --green: #64ebc4;
+  --mono: 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+  color-scheme: dark;
+}
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+strong {
+  font-weight: 600;
+}
+button,
+.btn,
+.control,
+.nav,
+.tabs {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  padding: 0 13px;
+  height: 36px;
+  white-space: nowrap;
+  background: #171b24;
+  border: 1px solid #303744;
+  border-radius: 8px;
+  color: #e0e5ed;
+  font-size: 13px;
+  font-weight: 500;
+  transition:
+    background 0.16s,
+    color 0.16s,
+    border-color 0.16s;
+}
+button:hover,
+.btn:hover,
+.control:hover {
+  background: #212734;
+  border-color: #495369;
+}
+button:active,
+.btn:active {
+  transform: translateY(1px);
+}
+button[disabled] {
+  opacity: 0.45;
+  cursor: default;
+}
+button:focus-visible,
+a:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.plain {
+  background: none;
+  border: 0;
+  padding: 0 6px;
+  color: var(--muted);
+}
+.plain:hover {
+  color: #f4f7ff;
+  background: #ffffff0a;
+}
+.mint {
+  background: var(--green);
+  color: #09221c;
+  border-color: transparent;
+  font-weight: 650;
+}
+.mint:hover {
+  background: #8cf9d5;
+  border-color: transparent;
+}
+svg {
+  height: 17px;
+  width: 17px;
+  flex: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+header,
+footer,
+.line,
+.actions,
+.modalTop,
+.fileline,
+.btnrow,
+.listrow,
+.basic {
+  display: flex;
+  align-items: center;
+}
+header {
+  padding: 0 24px;
+  gap: 12px;
+  height: 66px;
+  flex: none;
+  background: #0f1219;
+  border-bottom: 1px solid var(--edge);
+}
+#brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.055em;
+}
+.mark {
+  height: 29px;
+  width: 29px;
+  stroke: none;
+}
+.divider {
+  height: 25px;
+  width: 1px;
+  background: #2c323e;
+  margin: 0 6px 0 12px;
+}
+#repo {
+  max-width: 36vw;
+  min-width: 0;
+  color: #c6cfde;
+  font-size: 14px;
+  gap: 10px;
+}
+#repoName,
+.cut {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#repoName strong {
+  color: white;
+}
+#repoName span {
+  color: #717b8c;
+  margin: 0 6px;
+}
+#repo svg:last-child,
+.control svg:last-child {
+  width: 14px;
+  color: var(--muted);
+}
+.spacer {
+  flex: 1;
+}
+.search {
+  width: clamp(160px, 20vw, 310px);
+  justify-content: flex-start;
+  padding: 0 9px 0 11px;
+  color: var(--muted);
+  background: #0c0f15;
+  border-color: #2a303b;
+  font-weight: 400;
+}
+kbd {
+  background: #1a1f2a;
+  border: 1px solid #333a46;
+  border-radius: 5px;
+  padding: 1px 6px;
+  font: 12px/1.5 var(--mono);
+  color: #a7b0bf;
+}
+.search kbd {
+  margin-left: auto;
+}
+main {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+}
+#stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+#city {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+#stage:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(#090c12b0, transparent 22%, transparent 78%, #090c12c4);
+  z-index: 0;
+}
+.hud,
+.nav,
+.foot,
+#tooltip {
+  position: absolute;
+  z-index: 2;
+}
+.hud {
+  top: 24px;
+  left: 27px;
+  right: 24px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  pointer-events: none;
+}
+.hud button,
+.hud .actions {
+  pointer-events: auto;
+}
+.line {
+  gap: 10px;
+}
+h1 {
+  font-size: 24px;
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+  font-weight: 600;
+}
+#stats {
+  color: #a8b1bf;
+  margin-top: 7px;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+#stats i,
+#hint b {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #697080;
+}
+.badge {
+  font: 11px var(--mono);
+  color: #acb8c8;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: #1a1f2999;
+  border: 1px solid #353b47;
+  height: 21px;
+  max-width: 160px;
+  overflow: hidden;
+}
+.actions {
+  gap: 9px;
+}
+.control,
+.actions button,
+.nav {
+  background: #111620ed;
+  border-color: #2d3441;
+  backdrop-filter: blur(10px);
+}
+.control {
+  color: var(--muted);
+  gap: 7px;
+  position: relative;
+}
+select {
+  background: none;
+  color: #e1e7ef;
+  cursor: pointer;
+  border: 0;
+  appearance: none;
+  padding: 0 17px 0 0;
+  line-height: 34px;
+}
+option {
+  color: white;
+  background: #131922;
+}
+.control svg:last-child {
+  position: absolute;
+  right: 10px;
+  pointer-events: none;
+}
+.foot {
+  left: 26px;
+  bottom: 18px;
+  right: 75px;
+  pointer-events: none;
+}
+[hidden] {
+  display: none !important;
+}
+#impactKey {
+  font-size: 12px;
+  color: #ced4de;
+}
+#impactKey span {
+  margin-right: 14px;
+}
+#impactKey b {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  margin-right: 6px;
+  background: var(--c);
+}
+#groups {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+#groups button {
+  height: 27px;
+  background: #111620ba;
+  padding: 0 8px;
+  font-size: 12px;
+  border: 1px solid #2a313e;
+  pointer-events: auto;
+  max-width: 140px;
+}
+#groups button:hover {
+  background: #232a35;
+}
+#groups button[aria-pressed='true'] {
+  border-color: currentColor;
+}
+.dot {
+  height: 8px;
+  width: 8px;
+  flex: none;
+  border-radius: 2px;
+  background: var(--c);
+}
+#hint {
+  font-size: 12px;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  color: #919bab;
+  margin-top: 10px;
+}
+#hint svg {
+  height: 15px;
+}
+.nav {
+  height: auto;
+  right: 21px;
+  bottom: 21px;
+  flex-direction: column;
+  padding: 3px;
+  gap: 0;
+  box-shadow: 0 5px 20px #0002;
+}
+.nav button {
+  width: 32px;
+  height: 33px;
+  color: #cad2e0;
+  border-radius: 5px;
+}
+.nav button:last-child {
+  border-top: 1px solid #ffffff1f;
+}
+#tooltip {
+  background: #0f141cf5;
+  padding: 10px 13px;
+  border-radius: 9px;
+  box-shadow: 0 5px 20px #0007;
+  border: 1px solid #3b4351;
+  max-width: min(340px, 80vw);
+  font: 12px var(--mono);
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+#tooltip small {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  font-family: 'Segoe UI', sans-serif;
+  font-size: 12px;
+}
+aside {
+  width: clamp(316px, 26vw, 410px);
+  border-left: 1px solid var(--edge);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--bg);
+  position: relative;
+}
+body.focus aside {
+  display: none;
+}
+.block {
+  padding: 20px 22px 16px;
+  flex: none;
+}
+.cap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.115em;
+  font-weight: 600;
+  color: #abb5c4;
+  margin-bottom: 16px;
+}
+.cap a {
+  color: #aeb8c6;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12px;
+  font-weight: 400;
+}
+.cap a:hover,
+.text:hover,
+#author:hover {
+  color: #fff;
+}
+.cap a svg {
+  width: 13px;
+}
+.fileline {
+  gap: 11px;
+  min-width: 0;
+}
+.ext {
+  display: inline-grid;
+  place-items: center;
+  height: 30px;
+  min-width: 30px;
+  padding: 0 4px;
+  font: 600 13px var(--mono);
+  border-radius: 7px;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+  flex: none;
+}
+h2 {
+  font-size: 22px;
+  letter-spacing: -0.035em;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.path {
+  color: #929db0;
+  font: 12px/1.6 var(--mono);
+  margin: 7px 0 0;
+  word-break: break-word;
+  overflow: auto;
+  max-height: 44px;
+  user-select: text;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 19px 0 18px;
+}
+.stats > div {
+  padding-left: 14px;
+  border-left: 1px solid #292f39;
+}
+.stats > div:first-child {
+  padding: 0;
+  border: 0;
+}
+.stats strong {
+  display: block;
+  font-size: 21px;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  font-weight: 600;
+}
+.stats small {
+  display: block;
+  color: var(--muted);
+  margin-top: 5px;
+  font-size: 12px;
+}
+.btnrow {
+  gap: 8px;
+}
+.btnrow button:first-child {
+  flex: 1;
+}
+.btnrow button {
+  height: 38px;
+  padding: 0 11px;
+}
+.tabs {
+  height: 42px;
+  border: 0;
+  border-bottom: 1px solid #282e39;
+  background: none;
+  justify-content: flex-start;
+  padding: 0 22px;
+  gap: 24px;
+  border-radius: 0;
+  flex: none;
+  cursor: default;
+}
+.tabs button {
+  color: #97a1b1;
+  padding: 0;
+  margin-bottom: -1px;
+  background: none;
+  height: 42px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  font-weight: 500;
+}
+.tabs button[aria-pressed='true'] {
+  color: #f0f6ff;
+  border-bottom-color: var(--green);
+}
+.counter {
+  font: 11px var(--mono);
+  min-width: 19px;
+  padding: 2px 5px;
+  background: #232a36;
+  border-radius: 5px;
+  color: #c1cad8;
+}
+.list {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+  padding: 5px 11px 10px;
+  scrollbar-width: thin;
+  scrollbar-color: #333b49 transparent;
+}
+.listrow {
+  width: 100%;
+  height: auto;
+  min-height: 54px;
+  gap: 11px;
+  justify-content: flex-start;
+  align-items: center;
+  border: none;
+  background: none;
+  padding: 8px 11px;
+  text-align: left;
+  border-radius: 7px;
+  color: #dfe6f0;
+}
+.listrow:hover {
+  background: #1c222e;
+}
+.listrow .ext {
+  height: 24px;
+  min-width: 24px;
+  font-size: 11px;
+  border-radius: 5px;
+}
+.listrow .copy {
+  flex: 1;
+  min-width: 0;
+  display: block;
+}
+.listrow small {
+  color: var(--muted);
+  font: 11.5px/1.3 var(--mono);
+  margin-top: 3px;
+}
+.listrow svg {
+  width: 14px;
+  color: #707d8f;
+}
+.listrow:hover svg {
+  color: var(--green);
+}
+.empty {
+  padding: 18px 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.safety {
+  color: #8d97a8;
+  font-size: 12px;
+  padding: 12px 22px;
+  border-top: 1px solid var(--edge);
+  line-height: 1.5;
+}
+.note {
+  color: #aab4c4;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.impact .block {
+  padding-top: 14px;
+}
+.impact .cap {
+  margin-bottom: 10px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.impact .plain {
+  height: 26px;
+  padding: 0;
+}
+.impact .stats strong {
+  color: #ffb57e;
+}
+.impact .btnrow .mint {
+  background: #ffbc86;
+  color: #311d11;
+}
+.impact .stats {
+  margin: 16px 0;
+}
+.route {
+  padding: 11px;
+  margin-bottom: 6px;
+  background: #171e29;
+  border-radius: 7px;
+}
+.route div {
+  font: 12px/1.5 var(--mono);
+  overflow-wrap: anywhere;
+}
+.route i {
+  color: var(--muted);
+  font-size: 11px;
+  display: block;
+  padding: 5px 0;
+}
+.route button {
+  margin-top: 10px;
+  height: 30px;
+}
+.seeds {
+  display: flex;
+  gap: 5px;
+  overflow: auto;
+  margin-top: 11px;
+  max-height: 68px;
+  flex-wrap: wrap;
+}
+.seeds button {
+  padding: 4px 8px;
+  background: #ffc6890b;
+  color: #ffcb9d;
+  border-color: #785033;
+  max-width: 100%;
+  height: 27px;
+}
+.seeds svg {
+  width: 13px;
+}
+footer {
+  padding: 0 20px;
+  height: 36px;
+  flex: none;
+  gap: 15px;
+  background: #0e1118;
+  border-top: 1px solid var(--edge);
+  color: #929bad;
+  font-size: 12px;
+}
+footer .plain {
+  font-weight: 400;
+  font-size: 12px;
+  height: 28px;
+}
+footer svg {
+  width: 14px;
+}
+#pulse {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 9px #64ebc44a;
+}
+#author strong {
+  font-weight: 500;
+  color: #ced5de;
+}
+dialog {
+  margin: auto;
+  padding: 0;
+  border: 1px solid #353c48;
+  border-radius: 16px;
+  width: min(505px, 93vw);
+  background: #121720;
+  color: #eaf1fa;
+  max-height: 88dvh;
+  overflow: auto;
+  box-shadow: 0 20px 80px #0008;
+}
+dialog::backdrop {
+  background: #05070bc4;
+  backdrop-filter: blur(7px);
+}
+.modalTop {
+  justify-content: space-between;
+  padding: 20px 22px 0;
+}
+#contents {
+  padding: 15px 22px 22px;
+}
+#contents .cap {
+  margin: 22px 0 8px;
+}
+.textbox,
+textarea {
+  width: 100%;
+  font: 14px/1.5 var(--mono);
+  padding: 11px 12px;
+  border: 1px solid #353e50;
+  border-radius: 8px;
+  background: #0a0e16;
+  color: white;
+}
+#contents form {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 12px 0;
+}
+form button {
+  height: 45px;
+}
+textarea {
+  display: block;
+  resize: vertical;
+  max-height: 32vh;
+  margin: 14px 0;
+}
+#contents .btnrow {
+  margin: 14px 0;
+}
+#contents .btnrow button {
+  flex: 1;
+}
+#contents .list {
+  max-height: min(380px, 56dvh);
+  margin: 12px -10px 0;
+  padding: 0;
+}
+.basic {
+  width: 100%;
+  gap: 12px;
+  justify-content: flex-start;
+  background: #161d28;
+  white-space: normal;
+  text-align: left;
+  height: auto;
+  padding: 12px;
+  margin-top: 8px;
+}
+.basic small {
+  display: block;
+  font-weight: 400;
+  color: var(--muted);
+  margin-top: 3px;
+  font-size: 12px;
+}
+.basic svg:first-child {
+  color: var(--green);
+  width: 20px;
+  height: 20px;
+}
+.basic span {
+  flex: 1;
+}
+#err {
+  font-size: 13px;
+  color: #ffb483;
+  white-space: normal;
+  margin-top: 10px;
+  word-break: break-word;
+}
+#err:empty {
+  display: none;
+}
+progress {
+  width: 100%;
+  accent-color: var(--green);
+  height: 9px;
+  margin: 16px 0;
+}
+#toast {
+  opacity: 0;
+  pointer-events: none;
+  position: fixed;
+  bottom: 58px;
+  left: 50%;
+  transform: translate(-50%, 10px);
+  background: #202734;
+  border: 1px solid #3f4b60;
+  box-shadow: 0 8px 32px #0006;
+  max-width: 85vw;
+  width: max-content;
+  color: #f5f8ff;
+  font-size: 13px;
+  padding: 11px 17px;
+  border-radius: 10px;
+  transition: 0.2s;
+  z-index: 7;
+}
+#toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+#drop {
+  position: fixed;
+  inset: 12px;
+  background: #0b171fee;
+  color: var(--green);
+  border: 2px dashed currentColor;
+  border-radius: 16px;
+  z-index: 9;
+  display: none;
+  place-items: center;
+  font-size: 24px;
+}
+body.drag #drop {
+  display: grid;
+}
+.guide {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 9px;
+  font-size: 13px;
+}
+.guide span:nth-child(even) {
+  color: var(--muted);
+  text-align: right;
+}
+#contents p + p {
+  margin-top: 11px;
+}
+@media (max-height: 720px) {
+  header {
+    height: 57px;
+  }
+  .block {
+    padding-top: 15px;
+    padding-bottom: 12px;
+  }
+  .cap {
+    margin-bottom: 10px;
+  }
+  .stats {
+    margin: 13px 0;
+  }
+  .tabs,
+  .tabs button {
+    height: 38px;
+  }
+  .hud {
+    top: 18px;
+  }
+  .safety {
+    padding: 9px 22px;
+  }
+  .listrow {
+    min-height: 49px;
+  }
+}
+@media (max-width: 1080px) {
+  .actions button span,
+  .control span {
+    display: none;
+  }
+  .hud {
+    left: 18px;
+    right: 15px;
+  }
+  .foot {
+    left: 18px;
+    bottom: 13px;
+  }
+  .git span {
+    display: none;
+  }
+  header {
+    padding: 0 16px;
+    gap: 9px;
+  }
+  .divider {
+    margin: 0 5px;
+  }
+}
+@media (max-width: 840px) {
+  .search {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+  .search span,
+  .search kbd {
+    display: none;
+  }
+  header {
+    gap: 7px;
+  }
+  .git {
+    display: none;
+  }
+  .control {
+    padding: 0 8px;
+  }
+  .control svg:first-child {
+    display: none;
+  }
+  .actions {
+    gap: 6px;
+  }
+  .actions button {
+    padding: 0;
+    width: 35px;
+  }
+  #stats {
+    font-size: 11px;
+    gap: 5px;
+  }
+  .badge {
+    display: none;
+  }
+  .nav {
+    right: 10px;
+    bottom: 10px;
+  }
+  .foot {
+    right: 52px;
+  }
+  #groups {
+    gap: 4px;
+  }
+  #groups button {
+    font-size: 11px;
+    padding: 0 5px;
+    gap: 5px;
+    height: 22px;
+  }
+  #hint {
+    font-size: 11px;
+  }
+}
+@media (max-width: 740px) {
+  header {
+    height: 54px;
+    padding: 0 11px;
+  }
+  #brand {
+    font-size: 18px;
+    gap: 6px;
+  }
+  .mark {
+    width: 23px;
+    height: 23px;
+  }
+  #repo {
+    font-size: 12px;
+    gap: 3px;
+    padding: 0;
+    max-width: 43vw;
+  }
+  #repo svg:first-child,
+  .divider,
+  #open span {
+    display: none;
+  }
+  #open {
+    width: 36px;
+    padding: 0;
+  }
+  main {
+    flex-direction: column;
+  }
+  aside {
+    width: 100%;
+    height: 43%;
+    border: 0;
+    border-top: 1px solid var(--edge);
+    overflow: auto;
+    display: block;
+  }
+  .block {
+    padding: 11px 15px 7px;
+    position: relative;
+  }
+  .block .cap {
+    margin: 0 0 6px;
+    font-size: 10px;
+  }
+  .block .fileline {
+    gap: 7px;
+    max-width: 53%;
+  }
+  .fileline h2 {
+    font-size: 17px;
+  }
+  .fileline .ext {
+    height: 22px;
+    min-width: 23px;
+    font-size: 10px;
+  }
+  .path {
+    font-size: 11px;
+    max-width: 52%;
+    margin-top: 3px;
+  }
+  .stats {
+    margin: 0;
+    position: absolute;
+    top: 37px;
+    right: 11px;
+    gap: 6px;
+  }
+  .stats > div {
+    padding-left: 6px;
+  }
+  .stats strong {
+    font-size: 15px;
+  }
+  .stats small {
+    font-size: 10px;
+    margin-top: 1px;
+  }
+  .btnrow {
+    margin-top: 8px;
+  }
+  .btnrow button {
+    height: 32px;
+    font-size: 12px;
+  }
+  .impact .stats {
+    position: static;
+  }
+  .impact .block {
+    padding-top: 8px;
+  }
+  .list {
+    padding: 4px;
+    overflow: visible;
+  }
+  .tabs {
+    padding-left: 15px;
+  }
+  .safety {
+    font-size: 11px;
+  }
+  .hud {
+    top: 11px;
+    left: 12px;
+    right: 10px;
+  }
+  h1 {
+    font-size: 18px;
+  }
+  #stats {
+    font-size: 11px;
+    flex-wrap: wrap;
+    margin-top: 5px;
+  }
+  #measure {
+    font-size: 12px;
+    line-height: 30px;
+  }
+  .control {
+    height: 32px;
+  }
+  .actions button {
+    height: 32px;
+    width: 32px;
+  }
+  #groups {
+    display: none;
+  }
+  #impactKey {
+    font-size: 11px;
+    margin-bottom: 5px;
+  }
+  #hint {
+    margin: 0;
+  }
+  .foot {
+    left: 12px;
+    bottom: 9px;
+  }
+  .nav {
+    right: 7px;
+    bottom: 8px;
+    padding: 1px;
+  }
+  .nav button {
+    width: 27px;
+    height: 27px;
+  }
+  .nav svg {
+    width: 15px;
+  }
+  footer {
+    height: 30px;
+    padding: 0 8px;
+    gap: 4px;
+  }
+  #author {
+    font-size: 10px;
+  }
+  footer .plain {
+    font-size: 10px;
+  }
+  #details {
+    min-width: 0;
+    max-width: 58%;
+    gap: 5px;
+  }
+  #status {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .modalTop {
+    padding: 14px 15px 0;
+  }
+  #contents {
+    padding: 10px 15px 16px;
+  }
+}
+@media (max-width: 395px) {
+  #brand {
+    font-size: 0;
+    gap: 0;
+  }
+  #repo {
+    max-width: 53vw;
+  }
+  #stats {
+    font-size: 10px;
+  }
+  .btnrow button {
+    font-size: 11px;
+    padding: 0 8px;
+  }
+}
+@media (max-height: 510px) {
+  aside {
+    display: block;
+    overflow: auto;
+  }
+  .list {
+    overflow: visible;
+  }
+  #groups {
+    display: none;
+  }
+  footer {
+    display: none;
+  }
+}
+</style>
+</head>
+<body>
+<header>
+ <a id="brand" href="https://github.com/rahulwaskale99/reposcope" target="_blank" rel="noopener">
+ <svg viewBox="0 0 34 34" class="mark" aria-hidden="true"><path d="M17 1 33 9 17 17 1 9Z" fill="#72f4ce"/><path d="M1 13 17 21 33 13V18L17 26 1 18Z" fill="#45d5b0"/><path d="M1 22 17 30 33 22V26L17 34 1 26Z" fill="#26977e"/></svg>RepoScope</a>
+ <span class="divider"></span>
+ <button id="repo" class="plain" title="Switch repository"><i data-i="repo"></i><span id="repoName"></span><i data-i="down"></i></button>
+ <div class="spacer"></div>
+ <button class="search" id="search" aria-label="Search files"><i data-i="search"></i><span>Find a file…</span><kbd>/</kbd></button>
+ <a class="btn git" href="https://github.com/rahulwaskale99/reposcope" target="_blank" rel="noopener" aria-label="RepoScope on GitHub"><i data-i="github"></i><span>GitHub</span></a>
+ <button class="mint" id="open"><i data-i="plus"></i><span>Open repo</span></button>
+</header>
+<main>
+ <section id="stage" aria-label="Interactive repository map">
+  <canvas id="city" aria-label="3D code city. Each building represents a source file. Use Find a file to navigate by keyboard."></canvas>
+  <div class="hud">
+   <div class="overview"><div class="line"><h1 id="mode">Code city</h1><button id="version" class="badge" title="Map details"></button></div><div id="stats"></div></div>
+   <div class="actions">
+    <label id="legend" class="control"><i data-i="height"></i><span>Height</span>
+    <select id="measure" aria-label="Building height"><option value="lines">Lines</option><option value="users">Used by</option></select><i data-i="down"></i></label>
+    <button id="export" title="Export map or report" aria-label="Export"><i data-i="download"></i><span>Export</span></button>
+   </div>
+  </div>
+  <div id="tooltip" hidden></div>
+  <div class="nav">
+    <button class="plain" id="in" aria-label="Zoom in" title="Zoom in"><i data-i="plus"></i></button>
+    <button class="plain" id="out" aria-label="Zoom out" title="Zoom out"><i data-i="minus"></i></button>
+    <button class="plain" id="reset" aria-label="Reset view" title="Reset map (R)"><i data-i="fit"></i></button>
+    <button class="plain" id="expand" aria-label="Toggle map focus" title="Toggle map focus (F)"><i data-i="expand"></i></button>
+  </div>
+  <div class="foot">
+   <div id="groups"></div>
+   <div id="impactKey" hidden><span><b style="--c:#ffb35b"></b>Changed</span><span><b style="--c:#f5827f"></b>Downstream</span><span><b style="--c:#b89cff"></b>Tests</span></div>
+   <div id="hint"><i data-i="mouse"></i><span id="gestures">Drag to orbit &nbsp; · &nbsp; Shift + drag to pan &nbsp; · &nbsp; Scroll to zoom</span></div>
+  </div>
+ </section>
+ <aside id="info" aria-label="File inspector"></aside>
+</main>
+<footer>
+ <button id="details" class="plain"><span id="pulse"></span><span id="status"></span><i data-i="info"></i></button>
+ <span class="spacer"></span>
+ <a id="author" href="https://github.com/rahulwaskale99" target="_blank" rel="noopener">Built by <strong>rahulwaskel</strong></a>
+ <button class="plain" id="help" title="Guide and shortcuts" aria-label="Guide"><i data-i="help"></i></button>
+</footer>
+<dialog id="popup"><div class="modalTop"><h2 id="heading"></h2><button class="plain" id="close" aria-label="Close"><i data-i="close"></i></button></div><div id="contents"></div></dialog>
+<input type="file" multiple webkitdirectory hidden id="directory">
+<input type="file" accept=".zip" hidden id="archive">
+<input type="file" accept=".diff,.patch,.txt" hidden id="patchfile">
+<div id="toast" role="status"></div>
+<div id="drop">Drop a ZIP, patch or diff</div>
+<noscript>Enable JavaScript to explore this code map.</noscript>
+<script type="application/json" id="examples">[{"repo":"axios/axios","ref":"v1.7.9","source":"example","files":[{"path":".eslintrc.cjs","lines":15,"imports":[]},{"path":"bin/GithubAPI.js","lines":131,"imports":[7,9]},{"path":"bin/RepoBot.js","lines":128,"imports":[1,4,6,8]},{"path":"bin/actions/notify_published.js","lines":28,"imports":[2]},{"path":"bin/api.js","lines":3,"imports":[1]},{"path":"bin/check-build-version.js","lines":29,"imports":[22]},{"path":"bin/contributors.js","lines":241,"imports":[7,8]},{"path":"bin/githubAxios.js","lines":19,"imports":[8,22]},{"path":"bin/helpers/colorize.js","lines":14,"imports":[]},{"path":"bin/helpers/parser.js","lines":12,"imports":[]},{"path":"bin/injectContributorsList.js","lines":78,"imports":[6,8]},{"path":"bin/pr.js","lines":42,"imports":[12]},{"path":"bin/repo.js","lines":42,"imports":[]},{"path":"bin/resolveNPMTag.js","lines":18,"imports":[8,12]},{"path":"bin/sponsors.js","lines":64,"imports":[8,12,22]},{"path":"bin/ssl_hotfix.js","lines":22,"imports":[]},{"path":"examples/get/server.js","lines":34,"imports":[]},{"path":"examples/post/server.js","lines":16,"imports":[]},{"path":"examples/postMultipartFormData/server.js","lines":13,"imports":[]},{"path":"examples/server.js","lines":147,"imports":[]},{"path":"examples/upload/server.js","lines":13,"imports":[]},{"path":"gulpfile.js","lines":93,"imports":[7]},{"path":"index.js","lines":43,"imports":[28]},{"path":"karma.conf.cjs","lines":250,"imports":[]},{"path":"lib/adapters/adapters.js","lines":79,"imports":[25,26,27,33,82]},{"path":"lib/adapters/fetch.js","lines":229,"imports":[33,34,39,51,63,65,71,78,82]},{"path":"lib/adapters/http.js","lines":695,"imports":[30,33,34,36,39,42,43,46,48,49,55,56,63,64,78,82]},{"path":"lib/adapters/xhr.js","lines":197,"imports":[30,33,34,39,42,62,63,65,78,82]},{"path":"lib/axios.js","lines":89,"imports":[24,29,30,31,32,33,34,38,41,45,47,54,58,67,69,82]},{"path":"lib/cancel/CancelToken.js","lines":135,"imports":[30]},{"path":"lib/cancel/CanceledError.js","lines":25,"imports":[33,82]},{"path":"lib/cancel/isCancel.js","lines":5,"imports":[]},{"path":"lib/core/Axios.js","lines":233,"imports":[34,35,36,37,38,48,72,82]},{"path":"lib/core/AxiosError.js","lines":103,"imports":[82]},{"path":"lib/core/AxiosHeaders.js","lines":302,"imports":[61,82]},{"path":"lib/core/InterceptorManager.js","lines":71,"imports":[82]},{"path":"lib/core/buildFullPath.js","lines":21,"imports":[50,57]},{"path":"lib/core/dispatchRequest.js","lines":81,"imports":[24,30,31,34,40,41]},{"path":"lib/core/mergeConfig.js","lines":106,"imports":[34,82]},{"path":"lib/core/settle.js","lines":27,"imports":[33]},{"path":"lib/core/transformData.js","lines":28,"imports":[34,41,82]},{"path":"lib/defaults/index.js","lines":161,"imports":[33,42,54,69,70,78,82]},{"path":"lib/defaults/transitional.js","lines":7,"imports":[]},{"path":"lib/helpers/AxiosTransformStream.js","lines":143,"imports":[82]},{"path":"lib/helpers/AxiosURLSearchParams.js","lines":58,"imports":[69]},{"path":"lib/helpers/HttpStatusCode.js","lines":71,"imports":[]},{"path":"lib/helpers/ZlibHeaderTransformStream.js","lines":28,"imports":[]},{"path":"lib/helpers/bind.js","lines":7,"imports":[]},{"path":"lib/helpers/buildURL.js","lines":69,"imports":[44,82]},{"path":"lib/helpers/callbackify.js","lines":16,"imports":[82]},{"path":"lib/helpers/combineURLs.js","lines":15,"imports":[]},{"path":"lib/helpers/composeSignals.js","lines":48,"imports":[30,33,82]},{"path":"lib/helpers/cookies.js","lines":42,"imports":[78,82]},{"path":"lib/helpers/deprecatedMethod.js","lines":26,"imports":[]},{"path":"lib/helpers/formDataToJSON.js","lines":95,"imports":[82]},{"path":"lib/helpers/formDataToStream.js","lines":111,"imports":[64,82]},{"path":"lib/helpers/fromDataURI.js","lines":53,"imports":[33,62,78]},{"path":"lib/helpers/isAbsoluteURL.js","lines":15,"imports":[]},{"path":"lib/helpers/isAxiosError.js","lines":14,"imports":[82]},{"path":"lib/helpers/isURLSameOrigin.js","lines":14,"imports":[78]},{"path":"lib/helpers/null.js","lines":2,"imports":[]},{"path":"lib/helpers/parseHeaders.js","lines":55,"imports":[82]},{"path":"lib/helpers/parseProtocol.js","lines":6,"imports":[]},{"path":"lib/helpers/progressEventReducer.js","lines":44,"imports":[66,68,82]},{"path":"lib/helpers/readBlob.js","lines":15,"imports":[]},{"path":"lib/helpers/resolveConfig.js","lines":57,"imports":[34,36,38,48,52,59,78,82]},{"path":"lib/helpers/speedometer.js","lines":55,"imports":[]},{"path":"lib/helpers/spread.js","lines":28,"imports":[]},{"path":"lib/helpers/throttle.js","lines":44,"imports":[]},{"path":"lib/helpers/toFormData.js","lines":219,"imports":[33,79,82]},{"path":"lib/helpers/toURLEncodedForm.js","lines":18,"imports":[69,78,82]},{"path":"lib/helpers/trackStream.js","lines":87,"imports":[]},{"path":"lib/helpers/validator.js","lines":99,"imports":[33]},{"path":"lib/platform/browser/classes/Blob.js","lines":3,"imports":[]},{"path":"lib/platform/browser/classes/FormData.js","lines":3,"imports":[]},{"path":"lib/platform/browser/classes/URLSearchParams.js","lines":4,"imports":[44]},{"path":"lib/platform/browser/index.js","lines":13,"imports":[73,74,75]},{"path":"lib/platform/common/utils.js","lines":51,"imports":[]},{"path":"lib/platform/index.js","lines":7,"imports":[77,81]},{"path":"lib/platform/node/classes/FormData.js","lines":3,"imports":[]},{"path":"lib/platform/node/classes/URLSearchParams.js","lines":4,"imports":[]},{"path":"lib/platform/node/index.js","lines":12,"imports":[79,80]},{"path":"lib/utils.js","lines":760,"imports":[47]},{"path":"rollup.config.js","lines":137,"imports":[]},{"path":"sandbox/client.js","lines":20,"imports":[22]},{"path":"sandbox/server.js","lines":80,"imports":[]},{"path":"test/helpers/server.js","lines":117,"imports":[]},{"path":"test/manual/promise.js","lines":9,"imports":[]},{"path":"test/module/cjs/index.js","lines":11,"imports":[22]},{"path":"test/module/esm/index.js","lines":16,"imports":[22]},{"path":"test/module/test.js","lines":186,"imports":[22,28,82]},{"path":"test/module/ts-require-default/index.js","lines":23,"imports":[22]},{"path":"test/module/ts-require-default/index.ts","lines":25,"imports":[22]},{"path":"test/module/ts-require/index.js","lines":23,"imports":[22]},{"path":"test/module/ts-require/index.ts","lines":25,"imports":[22]},{"path":"test/module/ts/index.js","lines":49,"imports":[22]},{"path":"test/module/ts/index.ts","lines":24,"imports":[22]},{"path":"test/module/typings/cjs/index.ts","lines":509,"imports":[22]},{"path":"test/module/typings/esm/index.ts","lines":671,"imports":[22]},{"path":"test/specs/__helpers.js","lines":41,"imports":[22]},{"path":"test/specs/adapter.spec.js","lines":97,"imports":[]},{"path":"test/specs/api.spec.js","lines":81,"imports":[]},{"path":"test/specs/basicAuth.spec.js","lines":77,"imports":[22]},{"path":"test/specs/cancel.spec.js","lines":118,"imports":[]},{"path":"test/specs/cancel/CancelToken.spec.js","lines":87,"imports":[29,30]},{"path":"test/specs/cancel/CanceledError.spec.js","lines":15,"imports":[30]},{"path":"test/specs/cancel/isCancel.spec.js","lines":12,"imports":[30,31]},{"path":"test/specs/core/AxiosError.spec.js","lines":56,"imports":[33]},{"path":"test/specs/core/buildFullPath.spec.js","lines":20,"imports":[36]},{"path":"test/specs/core/enhanceError.spec.js","lines":0,"imports":[]},{"path":"test/specs/core/mergeConfig.spec.js","lines":332,"imports":[22,38,41]},{"path":"test/specs/core/settle.spec.js","lines":85,"imports":[39]},{"path":"test/specs/core/transformData.spec.js","lines":56,"imports":[40]},{"path":"test/specs/defaults.spec.js","lines":203,"imports":[34,41,82]},{"path":"test/specs/formdata.spec.js","lines":14,"imports":[]},{"path":"test/specs/headers.spec.js","lines":161,"imports":[]},{"path":"test/specs/helpers/bind.spec.js","lines":12,"imports":[47]},{"path":"test/specs/helpers/buildURL.spec.js","lines":109,"imports":[48]},{"path":"test/specs/helpers/combineURLs.spec.js","lines":23,"imports":[50]},{"path":"test/specs/helpers/cookies.spec.js","lines":36,"imports":[52]},{"path":"test/specs/helpers/formDataToJSON.spec.js","lines":71,"imports":[54]},{"path":"test/specs/helpers/isAbsoluteURL.spec.js","lines":23,"imports":[57]},{"path":"test/specs/helpers/isAxiosError.spec.js","lines":24,"imports":[33,58]},{"path":"test/specs/helpers/isURLSameOrigin.spec.js","lines":11,"imports":[59]},{"path":"test/specs/helpers/parseHeaders.spec.js","lines":45,"imports":[61]},{"path":"test/specs/helpers/spread.spec.js","lines":21,"imports":[67]},{"path":"test/specs/helpers/toFormData.spec.js","lines":126,"imports":[69]},{"path":"test/specs/helpers/validator.spec.js","lines":43,"imports":[72]},{"path":"test/specs/instance.spec.js","lines":161,"imports":[]},{"path":"test/specs/interceptors.spec.js","lines":602,"imports":[]},{"path":"test/specs/options.spec.js","lines":130,"imports":[34]},{"path":"test/specs/progress.spec.js","lines":111,"imports":[]},{"path":"test/specs/promise.spec.js","lines":70,"imports":[]},{"path":"test/specs/requests.spec.js","lines":526,"imports":[]},{"path":"test/specs/transform.spec.js","lines":200,"imports":[33]},{"path":"test/specs/utils/endsWith.js","lines":12,"imports":[82]},{"path":"test/specs/utils/extend.spec.js","lines":36,"imports":[82]},{"path":"test/specs/utils/forEach.spec.js","lines":65,"imports":[82]},{"path":"test/specs/utils/isX.spec.js","lines":73,"imports":[82]},{"path":"test/specs/utils/kindOf.js","lines":10,"imports":[82]},{"path":"test/specs/utils/kindOfTest.js","lines":12,"imports":[82]},{"path":"test/specs/utils/merge.spec.js","lines":96,"imports":[82]},{"path":"test/specs/utils/toArray.js","lines":12,"imports":[82]},{"path":"test/specs/utils/toFlatObject.js","lines":12,"imports":[82]},{"path":"test/specs/utils/trim.spec.js","lines":12,"imports":[82]},{"path":"test/specs/xsrf.spec.js","lines":146,"imports":[52]},{"path":"test/unit/adapters/adapters.js","lines":48,"imports":[24]},{"path":"test/unit/adapters/fetch.js","lines":396,"imports":[22,86]},{"path":"test/unit/adapters/http.js","lines":2335,"imports":[22,26,33]},{"path":"test/unit/core/Axios.js","lines":47,"imports":[32]},{"path":"test/unit/core/AxiosHeaders.js","lines":426,"imports":[34]},{"path":"test/unit/defaults/transformReponse.js","lines":54,"imports":[40,41]},{"path":"test/unit/helpers/composeSignals.js","lines":43,"imports":[51]},{"path":"test/unit/helpers/fromDataURI.js","lines":12,"imports":[56]},{"path":"test/unit/helpers/parseProtocol.js","lines":24,"imports":[62,82]},{"path":"test/unit/regression/SNYK-JS-AXIOS-1038255.js","lines":64,"imports":[22]},{"path":"test/unit/regression/SNYK-JS-AXIOS-7361793.js","lines":81,"imports":[22,78]},{"path":"test/unit/regression/bugs.js","lines":43,"imports":[22]},{"path":"test/unit/utils/utils.js","lines":83,"imports":[82]},{"path":"webpack.config.js","lines":26,"imports":[]}]},{"repo":"expressjs/express","ref":"4.21.2","source":"example","files":[{"path":"benchmarks/middleware.js","lines":20,"imports":[44]},{"path":"examples/auth/index.js","lines":133,"imports":[44]},{"path":"examples/content-negotiation/db.js","lines":9,"imports":[]},{"path":"examples/content-negotiation/index.js","lines":46,"imports":[2,44]},{"path":"examples/content-negotiation/users.js","lines":19,"imports":[2]},{"path":"examples/cookie-sessions/index.js","lines":25,"imports":[44]},{"path":"examples/cookies/index.js","lines":49,"imports":[44]},{"path":"examples/downloads/index.js","lines":40,"imports":[44]},{"path":"examples/ejs/index.js","lines":57,"imports":[44]},{"path":"examples/error-pages/index.js","lines":103,"imports":[44]},{"path":"examples/error/index.js","lines":53,"imports":[44]},{"path":"examples/hello-world/index.js","lines":15,"imports":[44]},{"path":"examples/markdown/index.js","lines":44,"imports":[44]},{"path":"examples/multi-router/controllers/api_v1.js","lines":15,"imports":[44]},{"path":"examples/multi-router/controllers/api_v2.js","lines":15,"imports":[44]},{"path":"examples/multi-router/index.js","lines":18,"imports":[13,14,44]},{"path":"examples/mvc/controllers/main/index.js","lines":5,"imports":[]},{"path":"examples/mvc/controllers/pet/index.js","lines":31,"imports":[20]},{"path":"examples/mvc/controllers/user-pet/index.js","lines":22,"imports":[20]},{"path":"examples/mvc/controllers/user/index.js","lines":41,"imports":[20]},{"path":"examples/mvc/db.js","lines":16,"imports":[]},{"path":"examples/mvc/index.js","lines":95,"imports":[22,44]},{"path":"examples/mvc/lib/boot.js","lines":83,"imports":[44]},{"path":"examples/online/index.js","lines":61,"imports":[44]},{"path":"examples/params/index.js","lines":73,"imports":[44]},{"path":"examples/resource/index.js","lines":95,"imports":[44]},{"path":"examples/route-map/index.js","lines":75,"imports":[46]},{"path":"examples/route-middleware/index.js","lines":90,"imports":[46]},{"path":"examples/route-separation/index.js","lines":55,"imports":[29,30,31,44]},{"path":"examples/route-separation/post.js","lines":13,"imports":[]},{"path":"examples/route-separation/site.js","lines":5,"imports":[]},{"path":"examples/route-separation/user.js","lines":47,"imports":[]},{"path":"examples/search/index.js","lines":61,"imports":[44]},{"path":"examples/search/public/client.js","lines":15,"imports":[]},{"path":"examples/session/index.js","lines":37,"imports":[44]},{"path":"examples/session/redis.js","lines":39,"imports":[44]},{"path":"examples/static-files/index.js","lines":43,"imports":[44]},{"path":"examples/static-files/public/js/app.js","lines":1,"imports":[]},{"path":"examples/vhost/index.js","lines":53,"imports":[44]},{"path":"examples/view-constructor/github-view.js","lines":53,"imports":[]},{"path":"examples/view-constructor/index.js","lines":48,"imports":[39,44]},{"path":"examples/view-locals/index.js","lines":155,"imports":[42,44]},{"path":"examples/view-locals/user.js","lines":36,"imports":[]},{"path":"examples/web-service/index.js","lines":117,"imports":[44]},{"path":"index.js","lines":11,"imports":[46]},{"path":"lib/application.js","lines":661,"imports":[47,48,51,54,55]},{"path":"lib/express.js","lines":116,"imports":[45,48,49,50,51,53]},{"path":"lib/middleware/init.js","lines":43,"imports":[]},{"path":"lib/middleware/query.js","lines":47,"imports":[]},{"path":"lib/request.js","lines":525,"imports":[]},{"path":"lib/response.js","lines":1179,"imports":[54]},{"path":"lib/router/index.js","lines":673,"imports":[52,53]},{"path":"lib/router/layer.js","lines":181,"imports":[]},{"path":"lib/router/route.js","lines":230,"imports":[52]},{"path":"lib/utils.js","lines":303,"imports":[]},{"path":"lib/view.js","lines":182,"imports":[]},{"path":"test/Route.js","lines":274,"imports":[44]},{"path":"test/Router.js","lines":640,"imports":[44]},{"path":"test/acceptance/auth.js","lines":117,"imports":[1]},{"path":"test/acceptance/content-negotiation.js","lines":49,"imports":[3]},{"path":"test/acceptance/cookie-sessions.js","lines":38,"imports":[5]},{"path":"test/acceptance/cookies.js","lines":71,"imports":[6,150]},{"path":"test/acceptance/downloads.js","lines":47,"imports":[7]},{"path":"test/acceptance/ejs.js","lines":17,"imports":[8]},{"path":"test/acceptance/error-pages.js","lines":99,"imports":[9]},{"path":"test/acceptance/error.js","lines":29,"imports":[10]},{"path":"test/acceptance/hello-world.js","lines":21,"imports":[11]},{"path":"test/acceptance/markdown.js","lines":21,"imports":[12]},{"path":"test/acceptance/multi-router.js","lines":44,"imports":[15]},{"path":"test/acceptance/mvc.js","lines":132,"imports":[21]},{"path":"test/acceptance/params.js","lines":44,"imports":[24]},{"path":"test/acceptance/resource.js","lines":68,"imports":[25]},{"path":"test/acceptance/route-map.js","lines":45,"imports":[26]},{"path":"test/acceptance/route-separation.js","lines":97,"imports":[28]},{"path":"test/acceptance/vhost.js","lines":46,"imports":[38]},{"path":"test/acceptance/web-service.js","lines":105,"imports":[43]},{"path":"test/app.all.js","lines":38,"imports":[44]},{"path":"test/app.del.js","lines":18,"imports":[44]},{"path":"test/app.engine.js","lines":83,"imports":[44]},{"path":"test/app.head.js","lines":66,"imports":[44]},{"path":"test/app.js","lines":132,"imports":[44]},{"path":"test/app.listen.js","lines":13,"imports":[44]},{"path":"test/app.locals.js","lines":25,"imports":[44]},{"path":"test/app.options.js","lines":116,"imports":[44]},{"path":"test/app.param.js","lines":365,"imports":[44]},{"path":"test/app.render.js","lines":374,"imports":[44,149]},{"path":"test/app.request.js","lines":143,"imports":[44]},{"path":"test/app.response.js","lines":143,"imports":[44]},{"path":"test/app.route.js","lines":64,"imports":[44]},{"path":"test/app.router.js","lines":1142,"imports":[44,150]},{"path":"test/app.routes.error.js","lines":62,"imports":[44]},{"path":"test/app.use.js","lines":542,"imports":[44]},{"path":"test/config.js","lines":207,"imports":[44]},{"path":"test/exports.js","lines":87,"imports":[44]},{"path":"test/express.json.js","lines":790,"imports":[44]},{"path":"test/express.raw.js","lines":555,"imports":[44]},{"path":"test/express.static.js","lines":814,"imports":[44,150]},{"path":"test/express.text.js","lines":605,"imports":[44]},{"path":"test/express.urlencoded.js","lines":866,"imports":[44]},{"path":"test/middleware.basic.js","lines":42,"imports":[44]},{"path":"test/regression.js","lines":20,"imports":[44]},{"path":"test/req.accepts.js","lines":125,"imports":[44]},{"path":"test/req.acceptsCharset.js","lines":50,"imports":[44]},{"path":"test/req.acceptsCharsets.js","lines":50,"imports":[44]},{"path":"test/req.acceptsEncoding.js","lines":39,"imports":[44]},{"path":"test/req.acceptsEncodings.js","lines":39,"imports":[44]},{"path":"test/req.acceptsLanguage.js","lines":57,"imports":[44]},{"path":"test/req.acceptsLanguages.js","lines":57,"imports":[44]},{"path":"test/req.baseUrl.js","lines":88,"imports":[44]},{"path":"test/req.fresh.js","lines":50,"imports":[44]},{"path":"test/req.get.js","lines":60,"imports":[44]},{"path":"test/req.host.js","lines":156,"imports":[44]},{"path":"test/req.hostname.js","lines":188,"imports":[44]},{"path":"test/req.ip.js","lines":113,"imports":[44]},{"path":"test/req.ips.js","lines":71,"imports":[44]},{"path":"test/req.is.js","lines":169,"imports":[44]},{"path":"test/req.param.js","lines":61,"imports":[44]},{"path":"test/req.path.js","lines":20,"imports":[44]},{"path":"test/req.protocol.js","lines":113,"imports":[44]},{"path":"test/req.query.js","lines":123,"imports":[44]},{"path":"test/req.range.js","lines":104,"imports":[44]},{"path":"test/req.route.js","lines":28,"imports":[44]},{"path":"test/req.secure.js","lines":101,"imports":[44]},{"path":"test/req.signedCookies.js","lines":37,"imports":[44]},{"path":"test/req.stale.js","lines":50,"imports":[44]},{"path":"test/req.subdomains.js","lines":173,"imports":[44]},{"path":"test/req.xhr.js","lines":42,"imports":[44]},{"path":"test/res.append.js","lines":116,"imports":[44]},{"path":"test/res.attachment.js","lines":78,"imports":[44]},{"path":"test/res.clearCookie.js","lines":68,"imports":[44]},{"path":"test/res.cookie.js","lines":296,"imports":[44]},{"path":"test/res.download.js","lines":498,"imports":[44,150]},{"path":"test/res.format.js","lines":243,"imports":[44]},{"path":"test/res.get.js","lines":21,"imports":[44]},{"path":"test/res.json.js","lines":229,"imports":[44]},{"path":"test/res.jsonp.js","lines":387,"imports":[44,150]},{"path":"test/res.links.js","lines":47,"imports":[44]},{"path":"test/res.locals.js","lines":40,"imports":[44]},{"path":"test/res.location.js","lines":362,"imports":[44]},{"path":"test/res.redirect.js","lines":229,"imports":[44,150]},{"path":"test/res.render.js","lines":367,"imports":[44,149]},{"path":"test/res.send.js","lines":601,"imports":[44,150]},{"path":"test/res.sendFile.js","lines":1412,"imports":[44,150]},{"path":"test/res.sendStatus.js","lines":32,"imports":[44]},{"path":"test/res.set.js","lines":124,"imports":[44]},{"path":"test/res.status.js","lines":202,"imports":[44]},{"path":"test/res.type.js","lines":46,"imports":[44]},{"path":"test/res.vary.js","lines":91,"imports":[44,150]},{"path":"test/support/env.js","lines":3,"imports":[]},{"path":"test/support/tmpl.js","lines":36,"imports":[]},{"path":"test/support/utils.js","lines":86,"imports":[]},{"path":"test/utils.js","lines":103,"imports":[54]}]},{"repo":"pallets/flask","ref":"3.1.0","source":"example","files":[{"path":"docs/conf.py","lines":97,"imports":[]},{"path":"examples/celery/make_celery.py","lines":4,"imports":[]},{"path":"examples/celery/src/task_app/__init__.py","lines":39,"imports":[4,18]},{"path":"examples/celery/src/task_app/tasks.py","lines":23,"imports":[]},{"path":"examples/celery/src/task_app/views.py","lines":38,"imports":[3,18]},{"path":"examples/javascript/js_example/__init__.py","lines":5,"imports":[18]},{"path":"examples/javascript/js_example/views.py","lines":18,"imports":[5,18]},{"path":"examples/javascript/tests/conftest.py","lines":15,"imports":[]},{"path":"examples/javascript/tests/test_js_example.py","lines":27,"imports":[18]},{"path":"examples/tutorial/flaskr/__init__.py","lines":51,"imports":[10,11,12,18]},{"path":"examples/tutorial/flaskr/auth.py","lines":116,"imports":[12,18]},{"path":"examples/tutorial/flaskr/blog.py","lines":125,"imports":[10,12,18]},{"path":"examples/tutorial/flaskr/db.py","lines":56,"imports":[18]},{"path":"examples/tutorial/tests/conftest.py","lines":62,"imports":[]},{"path":"examples/tutorial/tests/test_auth.py","lines":69,"imports":[18]},{"path":"examples/tutorial/tests/test_blog.py","lines":83,"imports":[]},{"path":"examples/tutorial/tests/test_db.py","lines":29,"imports":[]},{"path":"examples/tutorial/tests/test_factory.py","lines":12,"imports":[]},{"path":"src/flask/__init__.py","lines":60,"imports":[20,21,23,24,26,27,28,36,37,41]},{"path":"src/flask/__main__.py","lines":3,"imports":[22]},{"path":"src/flask/app.py","lines":1536,"imports":[22,24,25,26,27,32,34,35,36,37,38,39,41]},{"path":"src/flask/blueprints.py","lines":128,"imports":[22,26,27,33,34,41]},{"path":"src/flask/cli.py","lines":1133,"imports":[18,20,26,27]},{"path":"src/flask/config.py","lines":367,"imports":[32]},{"path":"src/flask/ctx.py","lines":449,"imports":[20,26,35,36,39,41]},{"path":"src/flask/debughelpers.py","lines":178,"imports":[21,26,32,34,41]},{"path":"src/flask/globals.py","lines":51,"imports":[20,24,35,41]},{"path":"src/flask/helpers.py","lines":634,"imports":[26,36,41]},{"path":"src/flask/json/__init__.py","lines":170,"imports":[26,29,41]},{"path":"src/flask/json/provider.py","lines":215,"imports":[32]},{"path":"src/flask/json/tag.py","lines":327,"imports":[28]},{"path":"src/flask/logging.py","lines":79,"imports":[26,32]},{"path":"src/flask/sansio/app.py","lines":964,"imports":[23,24,27,29,31,33,34,37,38,39]},{"path":"src/flask/sansio/blueprints.py","lines":632,"imports":[32,34,39]},{"path":"src/flask/sansio/scaffold.py","lines":792,"imports":[27,37,39]},{"path":"src/flask/sessions.py","lines":398,"imports":[20,30,41]},{"path":"src/flask/signals.py","lines":17,"imports":[]},{"path":"src/flask/templating.py","lines":219,"imports":[20,25,26,27,32,34,36]},{"path":"src/flask/testing.py","lines":297,"imports":[20,22,35]},{"path":"src/flask/typing.py","lines":90,"imports":[]},{"path":"src/flask/views.py","lines":191,"imports":[26,39]},{"path":"src/flask/wrappers.py","lines":257,"imports":[25,26,27,28]},{"path":"tests/conftest.py","lines":160,"imports":[18,26]},{"path":"tests/test_appctx.py","lines":209,"imports":[18,26]},{"path":"tests/test_apps/blueprintapp/__init__.py","lines":9,"imports":[18]},{"path":"tests/test_apps/blueprintapp/apps/__init__.py","lines":0,"imports":[]},{"path":"tests/test_apps/blueprintapp/apps/admin/__init__.py","lines":20,"imports":[18]},{"path":"tests/test_apps/blueprintapp/apps/frontend/__init__.py","lines":14,"imports":[18]},{"path":"tests/test_apps/cliapp/__init__.py","lines":0,"imports":[]},{"path":"tests/test_apps/cliapp/app.py","lines":3,"imports":[18]},{"path":"tests/test_apps/cliapp/factory.py","lines":13,"imports":[18]},{"path":"tests/test_apps/cliapp/importerrorapp.py","lines":5,"imports":[18]},{"path":"tests/test_apps/cliapp/inner1/__init__.py","lines":3,"imports":[18]},{"path":"tests/test_apps/cliapp/inner1/inner2/__init__.py","lines":0,"imports":[]},{"path":"tests/test_apps/cliapp/inner1/inner2/flask.py","lines":3,"imports":[18]},{"path":"tests/test_apps/cliapp/multiapp.py","lines":4,"imports":[18]},{"path":"tests/test_apps/helloworld/hello.py","lines":8,"imports":[18]},{"path":"tests/test_apps/helloworld/wsgi.py","lines":1,"imports":[]},{"path":"tests/test_apps/subdomaintestmodule/__init__.py","lines":3,"imports":[18]},{"path":"tests/test_async.py","lines":145,"imports":[18,40]},{"path":"tests/test_basic.py","lines":1937,"imports":[18,25]},{"path":"tests/test_blueprints.py","lines":1046,"imports":[18]},{"path":"tests/test_cli.py","lines":702,"imports":[18,22]},{"path":"tests/test_config.py","lines":250,"imports":[18]},{"path":"tests/test_converters.py","lines":42,"imports":[18]},{"path":"tests/test_helpers.py","lines":360,"imports":[18,27,40]},{"path":"tests/test_instance_config.py","lines":111,"imports":[18]},{"path":"tests/test_json.py","lines":346,"imports":[18,28,29]},{"path":"tests/test_json_tag.py","lines":86,"imports":[30]},{"path":"tests/test_logging.py","lines":98,"imports":[31]},{"path":"tests/test_regression.py","lines":30,"imports":[18]},{"path":"tests/test_reqctx.py","lines":325,"imports":[18,26,35,38]},{"path":"tests/test_request.py","lines":70,"imports":[18,38]},{"path":"tests/test_session_interface.py","lines":28,"imports":[18,26,35]},{"path":"tests/test_signals.py","lines":181,"imports":[18]},{"path":"tests/test_subclassing.py","lines":21,"imports":[18]},{"path":"tests/test_templating.py","lines":451,"imports":[18]},{"path":"tests/test_testing.py","lines":396,"imports":[18,22,26,28,38]},{"path":"tests/test_user_error_handler.py","lines":295,"imports":[18]},{"path":"tests/test_views.py","lines":260,"imports":[40]},{"path":"tests/type_check/typing_app_decorators.py","lines":32,"imports":[18]},{"path":"tests/type_check/typing_error_handler.py","lines":33,"imports":[18]},{"path":"tests/type_check/typing_route.py","lines":112,"imports":[18,37,40,41]}]},{"repo":"expressjs/express","ref":"43fca52d28a422c8be48fd489cbd4f2d6152bab6","source":"example","files":[{"path":"examples/auth/index.js","lines":134,"imports":[43]},{"path":"examples/content-negotiation/db.js","lines":9,"imports":[]},{"path":"examples/content-negotiation/index.js","lines":46,"imports":[1,43]},{"path":"examples/content-negotiation/users.js","lines":19,"imports":[1]},{"path":"examples/cookie-sessions/index.js","lines":25,"imports":[43]},{"path":"examples/cookies/index.js","lines":53,"imports":[43]},{"path":"examples/downloads/index.js","lines":40,"imports":[43]},{"path":"examples/ejs/index.js","lines":57,"imports":[43]},{"path":"examples/error-pages/index.js","lines":103,"imports":[43]},{"path":"examples/error/index.js","lines":53,"imports":[43]},{"path":"examples/hello-world/index.js","lines":15,"imports":[43]},{"path":"examples/markdown/index.js","lines":44,"imports":[43]},{"path":"examples/multi-router/controllers/api_v1.js","lines":15,"imports":[43]},{"path":"examples/multi-router/controllers/api_v2.js","lines":15,"imports":[43]},{"path":"examples/multi-router/index.js","lines":18,"imports":[12,13,43]},{"path":"examples/mvc/controllers/main/index.js","lines":5,"imports":[]},{"path":"examples/mvc/controllers/pet/index.js","lines":31,"imports":[19]},{"path":"examples/mvc/controllers/user-pet/index.js","lines":22,"imports":[19]},{"path":"examples/mvc/controllers/user/index.js","lines":41,"imports":[19]},{"path":"examples/mvc/db.js","lines":16,"imports":[]},{"path":"examples/mvc/index.js","lines":95,"imports":[21,43]},{"path":"examples/mvc/lib/boot.js","lines":83,"imports":[43]},{"path":"examples/online/index.js","lines":61,"imports":[43]},{"path":"examples/params/index.js","lines":74,"imports":[43]},{"path":"examples/resource/index.js","lines":95,"imports":[43]},{"path":"examples/route-map/index.js","lines":75,"imports":[45]},{"path":"examples/route-middleware/index.js","lines":90,"imports":[45]},{"path":"examples/route-separation/index.js","lines":55,"imports":[28,29,30,43]},{"path":"examples/route-separation/post.js","lines":13,"imports":[]},{"path":"examples/route-separation/site.js","lines":5,"imports":[]},{"path":"examples/route-separation/user.js","lines":47,"imports":[]},{"path":"examples/search/index.js","lines":83,"imports":[43]},{"path":"examples/search/public/client.js","lines":15,"imports":[]},{"path":"examples/session/index.js","lines":37,"imports":[43]},{"path":"examples/session/redis.js","lines":39,"imports":[43]},{"path":"examples/static-files/index.js","lines":43,"imports":[43]},{"path":"examples/static-files/public/js/app.js","lines":1,"imports":[]},{"path":"examples/vhost/index.js","lines":53,"imports":[43]},{"path":"examples/view-constructor/github-view.js","lines":53,"imports":[]},{"path":"examples/view-constructor/index.js","lines":48,"imports":[38,43]},{"path":"examples/view-locals/index.js","lines":155,"imports":[41,43]},{"path":"examples/view-locals/user.js","lines":36,"imports":[]},{"path":"examples/web-service/index.js","lines":117,"imports":[43]},{"path":"index.js","lines":11,"imports":[45]},{"path":"lib/application.js","lines":631,"imports":[48,49]},{"path":"lib/express.js","lines":81,"imports":[44,46,47]},{"path":"lib/request.js","lines":527,"imports":[]},{"path":"lib/response.js","lines":1050,"imports":[48]},{"path":"lib/utils.js","lines":271,"imports":[]},{"path":"lib/view.js","lines":205,"imports":[]},{"path":"test/Route.js","lines":274,"imports":[43,48]},{"path":"test/Router.js","lines":636,"imports":[43,48]},{"path":"test/acceptance/auth.js","lines":117,"imports":[0]},{"path":"test/acceptance/content-negotiation.js","lines":49,"imports":[2]},{"path":"test/acceptance/cookie-sessions.js","lines":38,"imports":[4]},{"path":"test/acceptance/cookies.js","lines":71,"imports":[5,139]},{"path":"test/acceptance/downloads.js","lines":47,"imports":[6]},{"path":"test/acceptance/ejs.js","lines":17,"imports":[7]},{"path":"test/acceptance/error-pages.js","lines":99,"imports":[8]},{"path":"test/acceptance/error.js","lines":29,"imports":[9]},{"path":"test/acceptance/hello-world.js","lines":21,"imports":[10]},{"path":"test/acceptance/markdown.js","lines":21,"imports":[11]},{"path":"test/acceptance/multi-router.js","lines":44,"imports":[14]},{"path":"test/acceptance/mvc.js","lines":132,"imports":[20]},{"path":"test/acceptance/params.js","lines":44,"imports":[23]},{"path":"test/acceptance/resource.js","lines":68,"imports":[24]},{"path":"test/acceptance/route-map.js","lines":45,"imports":[25]},{"path":"test/acceptance/route-separation.js","lines":97,"imports":[27]},{"path":"test/acceptance/vhost.js","lines":46,"imports":[37]},{"path":"test/acceptance/web-service.js","lines":105,"imports":[42]},{"path":"test/app.all.js","lines":38,"imports":[43]},{"path":"test/app.engine.js","lines":83,"imports":[43]},{"path":"test/app.head.js","lines":66,"imports":[43]},{"path":"test/app.js","lines":120,"imports":[43]},{"path":"test/app.listen.js","lines":73,"imports":[43]},{"path":"test/app.locals.js","lines":26,"imports":[43]},{"path":"test/app.options.js","lines":116,"imports":[43]},{"path":"test/app.param.js","lines":323,"imports":[43]},{"path":"test/app.render.js","lines":580,"imports":[43,138]},{"path":"test/app.request.js","lines":143,"imports":[43]},{"path":"test/app.response.js","lines":143,"imports":[43]},{"path":"test/app.route.js","lines":197,"imports":[43]},{"path":"test/app.router.js","lines":1217,"imports":[43,48,139]},{"path":"test/app.routes.error.js","lines":62,"imports":[43]},{"path":"test/app.use.js","lines":542,"imports":[43]},{"path":"test/config.js","lines":207,"imports":[43]},{"path":"test/exports.js","lines":82,"imports":[43]},{"path":"test/express.json.js","lines":755,"imports":[43]},{"path":"test/express.raw.js","lines":513,"imports":[43]},{"path":"test/express.static.js","lines":815,"imports":[43,139]},{"path":"test/express.text.js","lines":566,"imports":[43]},{"path":"test/express.urlencoded.js","lines":828,"imports":[43]},{"path":"test/middleware.basic.js","lines":42,"imports":[43]},{"path":"test/regression.js","lines":20,"imports":[43]},{"path":"test/req.accepts.js","lines":125,"imports":[43]},{"path":"test/req.acceptsCharsets.js","lines":63,"imports":[43]},{"path":"test/req.acceptsEncodings.js","lines":39,"imports":[43]},{"path":"test/req.acceptsLanguages.js","lines":57,"imports":[43]},{"path":"test/req.baseUrl.js","lines":88,"imports":[43]},{"path":"test/req.fresh.js","lines":108,"imports":[43,139]},{"path":"test/req.get.js","lines":60,"imports":[43]},{"path":"test/req.host.js","lines":156,"imports":[43]},{"path":"test/req.hostname.js","lines":188,"imports":[43]},{"path":"test/req.ip.js","lines":113,"imports":[43]},{"path":"test/req.ips.js","lines":71,"imports":[43]},{"path":"test/req.is.js","lines":299,"imports":[43]},{"path":"test/req.path.js","lines":20,"imports":[43]},{"path":"test/req.protocol.js","lines":113,"imports":[43]},{"path":"test/req.query.js","lines":106,"imports":[43]},{"path":"test/req.range.js","lines":104,"imports":[43]},{"path":"test/req.route.js","lines":28,"imports":[43]},{"path":"test/req.secure.js","lines":101,"imports":[43]},{"path":"test/req.signedCookies.js","lines":37,"imports":[43]},{"path":"test/req.stale.js","lines":50,"imports":[43]},{"path":"test/req.subdomains.js","lines":173,"imports":[43]},{"path":"test/req.xhr.js","lines":42,"imports":[43]},{"path":"test/res.append.js","lines":132,"imports":[43]},{"path":"test/res.attachment.js","lines":119,"imports":[43]},{"path":"test/res.clearCookie.js","lines":62,"imports":[43]},{"path":"test/res.cookie.js","lines":295,"imports":[43]},{"path":"test/res.download.js","lines":487,"imports":[43,139]},{"path":"test/res.format.js","lines":248,"imports":[43]},{"path":"test/res.get.js","lines":21,"imports":[43]},{"path":"test/res.json.js","lines":186,"imports":[43]},{"path":"test/res.jsonp.js","lines":389,"imports":[43,139]},{"path":"test/res.links.js","lines":65,"imports":[43]},{"path":"test/res.locals.js","lines":40,"imports":[43]},{"path":"test/res.location.js","lines":304,"imports":[43]},{"path":"test/res.redirect.js","lines":214,"imports":[43,139]},{"path":"test/res.render.js","lines":391,"imports":[43,138]},{"path":"test/res.send.js","lines":635,"imports":[43,48,139]},{"path":"test/res.sendFile.js","lines":1019,"imports":[43,139]},{"path":"test/res.sendStatus.js","lines":44,"imports":[43]},{"path":"test/res.set.js","lines":124,"imports":[43]},{"path":"test/res.status.js","lines":206,"imports":[43]},{"path":"test/res.type.js","lines":115,"imports":[43]},{"path":"test/res.vary.js","lines":90,"imports":[43,139]},{"path":"test/support/env.js","lines":3,"imports":[]},{"path":"test/support/tmpl.js","lines":36,"imports":[]},{"path":"test/support/utils.js","lines":86,"imports":[]},{"path":"test/utils.js","lines":115,"imports":[48]},{"path":"test/view.js","lines":12,"imports":[49]}],"pr":7595,"changes":["lib/request.js","lib/response.js","lib/utils.js"]}]</script>
+<script type="application/json" id="snapshot">null</script>
+<script>// Shared browser and CLI analyzer. Inputs are treated as data and never executed.
+const Scope = (() => {
+  'use strict';
+  const languages = {
+    js: 'JavaScript',
+    cjs: 'JavaScript',
+    mjs: 'JavaScript',
+    jsx: 'JavaScript',
+    ts: 'TypeScript',
+    mts: 'TypeScript',
+    cts: 'TypeScript',
+    tsx: 'TypeScript',
+    vue: 'Vue',
+    svelte: 'Svelte',
+    py: 'Python',
+    java: 'Java',
+    kt: 'Kotlin',
+    kts: 'Kotlin',
+  };
+  const ext = (p) => p.split('.').pop().toLowerCase();
+  const base = (p) => p.slice(p.lastIndexOf('/') + 1);
+  const dir = (p) => p.slice(0, Math.max(p.lastIndexOf('/'), 0));
+  const valid = (p) =>
+    typeof p === 'string' &&
+    p.length > 0 &&
+    p.length < 600 &&
+    !/[\x00-\x1f\\]/.test(p) &&
+    !p.split('/').some((x) => !x || x === '.' || x === '..');
+  const hidden =
+    /^(?:\.git|\.svn|\.cache|\.venv|venv|env|\.next|\.nuxt|__pycache__|node_modules|coverage|out|target|dist|vendor|third_party|build|generated|site-packages|__MACOSX)$/i;
+  const source = (p) =>
+    valid(p) &&
+    !p.split('/').some((x) => hidden.test(x)) &&
+    !/\.(min|bundle|generated|d)\.[a-z]+$/i.test(p) &&
+    Object.hasOwn(languages, ext(p));
+  const isTest = (p) =>
+    /(^|\/)(__tests__|tests?|specs?|testing|e2e)(\/|$)|[._-](?:spec|test)\.|(^|\/)test_|(?:Test|Tests|Spec)\.(java|kt)$/i.test(
+      p,
+    );
+  function norm(...paths) {
+    const a = [];
+    for (const s of paths.join('/').split('/')) {
+      if (!s || s === '.') continue;
+      if (s === '..') {
+        if (!a.length) return null;
+        a.pop();
+      } else a.push(s);
+    }
+    return a.join('/');
+  }
+  function jsRefs(code) {
+    const toks = [],
+      out = [];
+    const re =
+      /\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|\x60(?:\\[\s\S]|[^\x60\\])*\x60|[\w$]+|[^\s]/g;
+    for (const m of code.matchAll(re)) {
+      const t = m[0];
+      if (!t.startsWith('//') && !t.startsWith('/*')) toks.push(t);
+    }
+    for (let i = 0; i < toks.length; i++) {
+      let t = toks[i],
+        v;
+      if (t === 'require' && toks[i + 1] === '(') v = toks[i + 2];
+      if (t === 'import' && toks[i + 1] !== '.') v = toks[i + (toks[i + 1] === '(' ? 2 : 1)];
+      if (t === 'from') v = toks[i + 1];
+      if (v && /^(?:["']|\x60)/.test(v) && !v.includes('$' + '{'))
+        out.push(v.slice(1, -1).split(/[?#]/)[0]);
+    }
+    return out;
+  }
+  function analyze(rows, meta = {}) {
+    const ordered = rows
+      .filter((r) => source(r.path))
+      .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+    const ids = new Map(ordered.map((r, i) => [r.path, i]));
+    const modules = new Map(),
+      pkgs = new Map(),
+      java = new Map(),
+      packages = new Map();
+    const unique = (map, key, i) => map.set(key, map.has(key) && map.get(key) !== i ? null : i);
+    for (let i = 0; i < ordered.length; i++) {
+      const { path: p, text = '' } = ordered[i];
+      if (ext(p) === 'py') {
+        const s = p
+          .replace(/\.py$/, '')
+          .replace(/\/__init__$/, '')
+          .replaceAll('/', '.');
+        unique(modules, s, i);
+        if (s.startsWith('src.')) unique(modules, s.slice(4), i);
+      }
+      if (/^(java|kt|kts)$/.test(ext(p))) {
+        const pkg = text.match(/^\s*package\s+([\w.]+)/m)?.[1] || '';
+        if (pkg) {
+          unique(java, pkg + '.' + base(p).split('.')[0], i);
+          for (const m of text.matchAll(
+            /^\s*(?:(?:public|private|abstract|final|open|data|internal|sealed)\s+)*(?:class|interface|enum|object|record|fun)\s+(\w+)/gm,
+          ))
+            unique(java, pkg + '.' + m[1], i);
+          if (!packages.has(pkg)) packages.set(pkg, []);
+          packages.get(pkg).push(i);
+        }
+      }
+    }
+    for (const r of rows)
+      if (base(r.path) === 'package.json' && r.text) {
+        try {
+          const p = JSON.parse(r.text);
+          if (typeof p.name === 'string')
+            pkgs.set(p.name, {
+              root: dir(r.path),
+              main: typeof p.main === 'string' ? p.main : 'index.js',
+            });
+        } catch {}
+      }
+    const suffixes = ['.js', '.ts', '.tsx', '.jsx', '.mjs', '.cjs', '.mts', '.cts', '.vue', '.svelte'];
+    function resolveJS(p, s) {
+      if (!s) return;
+      let q;
+      if (s.startsWith('.')) q = norm(dir(p), s);
+      else if (/^[@~]\//.test(s)) q = norm('src', s.slice(2));
+      else {
+        const n = s
+          .split('/')
+          .slice(0, s.startsWith('@') ? 2 : 1)
+          .join('/');
+        const pkg = pkgs.get(n);
+        if (!pkg) return;
+        q = norm(pkg.root, s === n ? pkg.main : s.slice(n.length + 1));
+      }
+      if (q === null) return;
+      if (ids.has(q)) return ids.get(q);
+      const noJs = q.replace(/\.(?:m|c)?jsx?$/, '');
+      for (const stem of [noJs, norm(q, 'index')])
+        for (const e of suffixes) if (ids.has(stem + e)) return ids.get(stem + e);
+    }
+    const files = ordered.map(({ path, text }, i) => {
+      const out = new Set(),
+        add = (j) => {
+          if (Number.isInteger(j) && j !== i) out.add(j);
+        };
+      const kind = ext(path);
+      if (typeof text !== 'string') return { path, lines: null, imports: [] };
+      if (kind === 'py') {
+        const clean = text
+          .replace(/"""[\s\S]*?"""|'''[\s\S]*?'''/g, '')
+          .replace(/#.*/g, '')
+          .replace(/\\\r?\n/g, ' ')
+          .replace(/\([^()]*\)/g, (v) => v.replace(/\r?\n/g, ' '));
+        for (const m of clean.matchAll(/^[ \t]*(?:from[ \t]+([.\w]+)[ \t]+)?import[ \t]+(.+)$/gm)) {
+          let from = m[1] || '';
+          if (from.startsWith('.')) {
+            const dots = from.match(/^\.+/)[0].length;
+            const parent = dir(path)
+              .split('/')
+              .slice(0, dir(path).split('/').length - dots + 1);
+            from = parent.concat(from.slice(dots)).filter(Boolean).join('.');
+          }
+          for (const part of m[2].replace(/[()]/g, '').split(',')) {
+            const n = part.trim().split(/\s+/)[0];
+            const mod = from ? from + '.' + n : n;
+            add(modules.get(mod) ?? modules.get(from));
+          }
+        }
+      } else if (/^(java|kt|kts)$/.test(kind)) {
+        for (const m of text
+          .replace(/\/\*[\s\S]*?\*\//g, '')
+          .matchAll(/^\s*import\s+(?:static\s+)?([\w.*]+)/gm)) {
+          let name = m[1];
+          if (name.endsWith('.*')) for (const j of packages.get(name.slice(0, -2)) || []) add(j);
+          while (name) {
+            if (java.has(name)) {
+              add(java.get(name));
+              break;
+            }
+            name = name.includes('.') ? name.slice(0, name.lastIndexOf('.')) : '';
+          }
+        }
+      } else for (const spec of jsRefs(text)) add(resolveJS(path, spec));
+      const lines = text.length ? text.split('\n').length - Number(text.endsWith('\n')) : 0;
+      return { path, lines, imports: [...out].sort((a, b) => a - b) };
+    });
+    return { ...meta, files };
+  }
+  function graph(snapshot) {
+    const files = snapshot.files.map((f, i) => ({
+      ...f,
+      id: i,
+      name: base(f.path),
+      language: languages[ext(f.path)],
+      test: isTest(f.path),
+      users: [],
+    }));
+    for (const f of files) for (const t of f.imports) files[t].users.push(f.id);
+    return files;
+  }
+  // Reverse breadth-first traversal retains one shortest import chain per file.
+  function impact(files, seeds) {
+    const seen = new Map(),
+      queue = [];
+    for (const id of new Set(seeds))
+      if (files[id]) {
+        seen.set(id, { depth: 0, via: null });
+        queue.push(id);
+      }
+    for (let k = 0; k < queue.length; k++) {
+      const via = queue[k];
+      for (const id of files[via].users)
+        if (!seen.has(id)) {
+          seen.set(id, { depth: seen.get(via).depth + 1, via });
+          queue.push(id);
+        }
+    }
+    return seen;
+  }
+  function chain(map, id) {
+    const result = [];
+    while (id != null && map.has(id)) {
+      result.push(id);
+      id = map.get(id).via;
+    }
+    return result;
+  }
+  function patchNames(text) {
+    const set = new Set();
+    for (const line of text.split(/\r?\n/)) {
+      if (!/^(?:\+\+\+ |--- |rename (?:to|from) )/.test(line)) continue;
+      let p = line
+        .replace(/^(?:\+\+\+ |--- |rename (?:to|from) )/, '')
+        .split('\t')[0]
+        .trim();
+      if (p.startsWith('"')) {
+        try {
+          p = JSON.parse(p);
+        } catch {
+          continue;
+        }
+      }
+      if (!line.startsWith('rename ')) p = p.replace(/^[ab]\//, '');
+      if (p !== '/dev/null' && valid(p)) set.add(p);
+    }
+    return [...set];
+  }
+  function report(snapshot, seeds, unmatched = []) {
+    const files = graph(snapshot),
+      map = impact(files, seeds);
+    const affected = [...map.keys()].filter((i) => map.get(i).depth > 0);
+    const tests = [...map.keys()].filter((i) => files[i].test);
+    const code = (s) => '\x60' + String(s).replace(/[\x00-\x1f\x60]/g, '_') + '\x60';
+    const path = (id) => code(files[id].path);
+    const lines = [
+      '# Change impact for ' +
+        code(snapshot.repo) +
+        (snapshot.pr ? ' · PR #' + snapshot.pr + ' (base)' : ''),
+      snapshot.ref ? 'Revision ' + code(snapshot.ref) : '',
+      '',
+      seeds.length +
+        ' selected · ' +
+        affected.length +
+        ' downstream files · ' +
+        tests.length +
+        ' candidate tests',
+      '',
+      '## Changed files',
+      ...seeds.map((i) => '- ' + path(i)),
+      '',
+      '## Tests to check',
+      ...(tests.length
+        ? tests.map((i) => '- [ ] ' + path(i))
+        : ['No test files found along the indexed import paths.']),
+      '',
+      '## Import chains',
+      'Each file on the left imports the next file to its right.',
+      '',
+      ...(affected.length
+        ? affected.map((i) => '- ' + chain(map, i).map(path).join(' → '))
+        : ['No downstream imports found.']),
+    ];
+    if (unmatched.length) lines.push('', '## Outside this map', ...unmatched.map((p) => '- ' + code(p)));
+    const missing = files.filter((f) => f.lines === null).length + (snapshot.omitted || 0);
+    lines.push(
+      '',
+      'Static import analysis only. Dynamic references and unsupported files may be missing. Tests have not been run.' +
+        (missing ? ' Incomplete scan with ' + missing + ' skipped files.' : ''),
+    );
+    return lines.join('\n') + '\n';
+  }
+  return {
+    analyze,
+    graph,
+    impact,
+    chain,
+    patchNames,
+    report,
+    valid,
+    hidden,
+    source,
+    base,
+    dir,
+    ext,
+    languages,
+    isTest,
+  };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = Scope;
+
+const paths = {
+  repo: 'M5 19V5a2 2 0 0 1 2-2h12v14H7a2 2 0 0 0 0 4h12v-4M9 3v14',
+  down: 'm6 9 6 6 6-6',
+  right: 'm9 5 7 7-7 7',
+  left: 'm15 5-7 7 7 7',
+  plus: 'M12 5v14M5 12h14',
+  minus: 'M5 12h14',
+  close: 'M6 6l12 12M18 6 6 18',
+  search: 'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0Zm-2 6 5 5',
+  github:
+    'M8 21c-4 1-4-2-6-2m12 3v-3.6a3.2 3.2 0 0 0-.9-2.4c3-.34 6.2-1.5 6.2-6.7A5 5 0 0 0 18 5.8a4.8 4.8 0 0 0-.13-3.48S16.81 1.97 14 3.62a12 12 0 0 0-6 0C5.19 1.97 4.13 2.32 4.13 2.32A4.8 4.8 0 0 0 4 5.8a5 5 0 0 0-1.33 3.5c0 5.2 3.18 6.36 6.2 6.7a3 3 0 0 0-.87 2.4V22',
+  mouse: 'M5 9a7 7 0 0 1 14 0v6a7 7 0 0 1-14 0zM12 6v4',
+  fit: 'M9 4H4v5m0 6v5h5m6 0h5v-5m0-6V4h-5M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
+  expand: 'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5',
+  height: 'M6 3v18M3 6l3-3 3 3M3 18l3 3 3-3M13 6h8m-8 6h5m-5 6h8',
+  download: 'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+  info: 'M22 12A10 10 0 1 1 2 12a10 10 0 1 1 20 0M12 11v5m0-9v.3',
+  help: 'M22 12A10 10 0 1 1 2 12a10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3v.3',
+  diff: 'M14 2H5v20h14V7Zm0 0v6h5m-7 1v5m-2.5-2.5h5M10 18h4',
+  impact: 'M13 2 4 14h7l-1 8 10-12h-8z',
+  out: 'M14 4h6v6m0-6L10 14M9 5H4v15h15v-5',
+  folder: 'M2 6a1 1 0 0 1 1-1h6l2 3h10a1 1 0 0 1 1 1v10H2Z',
+  copy: 'M9 9h12v12H9zM15 6V3H3v12h3',
+  file: 'M14 3H5v18h14V8Zm0 0v6h5M9 13h6m-6 4h5',
+  map: 'm12 2 10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5',
+  image: 'M3 4h18v16H3zM3 18l6-6 5 5 3-4 4 4M16 9a1 1 0 1 1-2 0 1 1 0 1 1 2 0Z',
+};
+function icon(name) {
+  return '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="' + paths[name] + '"/></svg>';
+}
+function icons(root = document) {
+  root.querySelectorAll('[data-i]').forEach((i) => (i.outerHTML = icon(i.dataset.i)));
+}
+
+const Loader = (() => {
+  const MAX_BYTES = 512 * 1024;
+  const eligible = (p) =>
+    Scope.source(p) ||
+    (Scope.valid(p) &&
+      !p.split('/').some((x) => Scope.hidden.test(x)) &&
+      Scope.base(p) === 'package.json');
+  function labels(entries) {
+    const first = entries[0]?.path.split('/')[0] || '';
+    const common = entries.length && entries.every((e) => e.path.startsWith(first + '/'));
+    if (common) for (const e of entries) e.path = e.path.slice(first.length + 1);
+    return common ? first : 'Local folder';
+  }
+  async function readZip(file) {
+    if (file.size > 80 * 1024 * 1024) throw Error('Use a folder for archives larger than 80 MB.');
+    const bytes = new Uint8Array(await file.arrayBuffer()),
+      dv = new DataView(bytes.buffer);
+    const u16 = (o) => dv.getUint16(o, true),
+      u32 = (o) => dv.getUint32(o, true),
+      dec = new TextDecoder();
+    let i = bytes.length - 22;
+    for (; i >= 0 && i >= bytes.length - 65557; i--) if (u32(i) === 0x06054b50) break;
+    if (i < 0 || u32(i) !== 0x06054b50 || u16(i + 10) === 65535)
+      throw Error('Choose a standard ZIP archive or open a directory.');
+    let items = [],
+      k = u32(i + 16);
+    for (let j = 0; j < u16(i + 10); j++) {
+      if (u32(k) !== 0x02014b50) throw Error('Invalid ZIP directory.');
+      const mode = u16(k + 10),
+        size = u32(k + 24),
+        len = u32(k + 20),
+        offset = u32(k + 42),
+        nameLen = u16(k + 28);
+      const path = dec.decode(bytes.subarray(k + 46, k + 46 + nameLen));
+      k += 46 + nameLen + u16(k + 30) + u16(k + 32);
+      if (!Scope.valid(path)) continue;
+      items.push({
+        path,
+        size,
+        async read() {
+          if (u32(offset) !== 0x04034b50 || ![0, 8].includes(mode) || u16(offset + 6) & 1)
+            throw Error('Unsupported ZIP entry');
+          const start = offset + 30 + u16(offset + 26) + u16(offset + 28),
+            chunk = bytes.subarray(start, start + len);
+          if (mode === 0 && chunk.length === size) return dec.decode(chunk);
+          const reader = new Blob([chunk])
+            .stream()
+            .pipeThrough(new DecompressionStream('deflate-raw'))
+            .getReader();
+          const out = new Uint8Array(size);
+          let n = 0;
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            if (n + value.length > size) {
+              await reader.cancel();
+              throw Error('Invalid ZIP size');
+            }
+            out.set(value, n);
+            n += value.length;
+          }
+          if (n !== size) throw Error('ZIP entry incomplete');
+          return dec.decode(out);
+        },
+      });
+    }
+    labels(items);
+    return items;
+  }
+  async function scan(items, meta, progress, signal) {
+    let budget = 42 * 1024 * 1024,
+      done = 0,
+      cursor = 0;
+    const keep = new Set(),
+      all = items.filter((f) => eligible(f.path) && !keep.has(f.path) && keep.add(f.path));
+    const cap = meta.source === 'github' ? 450 : 2500;
+    const files = all.filter((f) => Scope.source(f.path));
+    if (!files.length)
+      throw Error('No supported source files found. Try JS, TS, Python, Java or Kotlin.');
+    const priority = (f) =>
+      /^(src|app|lib|packages)\//i.test(f.path) ? 0 : Scope.isTest(f.path) ? 2 : 1;
+    files.sort((a, b) => priority(a) - priority(b) || a.path.localeCompare(b.path));
+    const list = [
+      ...files.slice(0, cap),
+      ...all.filter((f) => Scope.base(f.path) === 'package.json').slice(0, 24),
+    ];
+    meta.omitted = Math.max(files.length - cap, 0);
+    progress('Reading files', 0, list.length);
+    async function worker() {
+      while (cursor < list.length) {
+        signal.throwIfAborted();
+        const f = list[cursor++];
+        if (f.size <= MAX_BYTES && budget >= f.size) {
+          budget -= f.size;
+          try {
+            f.text = await f.read();
+          } catch {
+            signal.throwIfAborted();
+          }
+        }
+        done++;
+        if (done % 6 === 0 || done === list.length) progress('Reading files', done, list.length);
+      }
+    }
+    await Promise.all(Array.from({ length: 8 }, worker));
+    signal.throwIfAborted();
+    if (!list.some((f) => Scope.source(f.path) && typeof f.text === 'string'))
+      throw Error('Source files unavailable. Try the local folder or ZIP option.');
+    progress('Resolving imports', 1, 1);
+    await new Promise((r) => setTimeout(r, 20));
+    return Scope.analyze(list, meta);
+  }
+  function local(inputs, progress, signal) {
+    const entries = Array.from(inputs, (f) => ({
+      path: f.webkitRelativePath || f.name,
+      size: f.size,
+      read: () => f.text(),
+    }));
+    const repo = labels(entries);
+    return scan(entries, { repo, source: 'folder' }, progress, signal);
+  }
+  async function zip(file, progress, signal) {
+    return scan(
+      await readZip(file),
+      { repo: file.name.replace(/\.zip$/i, ''), source: 'zip' },
+      progress,
+      signal,
+    );
+  }
+  function parseRepo(input) {
+    let v = input
+      .trim()
+      .replace(/^https?:\/\/(?:www\.)?github\.com\//i, '')
+      .replace(/[?#].*/, '')
+      .replace(/\/+$/, '')
+      .replace(/\.git$/, '');
+    let [owner, name, action, ...tail] = v.split('/');
+    const pr = action === 'pull' && /^[1-9]\d{0,8}$/.test(tail[0]) ? Number(tail[0]) : null;
+    if (
+      !/^[a-z0-9_-]+$/i.test(owner) ||
+      !name ||
+      !/^[a-z0-9._-]+$/i.test(name) ||
+      /^\.{1,2}$/.test(name) ||
+      (action && action !== 'tree' && !pr)
+    )
+      throw Error('Enter owner/repo or a GitHub repository link.');
+    const ref = pr ? 'HEAD' : tail.join('/') || 'HEAD';
+    if (!/^[\w./-]+$/.test(ref) || ref.includes('..')) throw Error('Try the root repository URL.');
+    return { repo: owner + '/' + name, ref, pr };
+  }
+  async function github(input, progress, signal) {
+    let { repo, ref, pr } = parseRepo(input);
+    const request = (url, ms = 10000) =>
+      fetch(url, {
+        signal: AbortSignal.any([signal, AbortSignal.timeout(ms)]),
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+      });
+    const extra = {};
+    if (pr) {
+      progress('Reading pull request', 0, 1);
+      const url = 'https://api.github.com/repos/' + repo + '/pulls/' + pr;
+      const res = await request(url);
+      if (!res.ok)
+        throw Error(
+          'Cannot read this pull request. Use a public GitHub pull request link or open a local diff.',
+        );
+      const detail = await res.json();
+      if (detail.changed_files > 1000)
+        throw Error('This PR has over 1,000 paths. Use a local checkout and the CLI.');
+      ref = detail.base.sha;
+      const names = [];
+      for (let page = 1; page <= Math.ceil(detail.changed_files / 100); page++) {
+        const chunk = await request(url + '/files?per_page=100&page=' + page);
+        if (!chunk.ok) throw Error('GitHub could not return the changed paths. Try Load diff.');
+        for (const file of await chunk.json()) names.push(file.previous_filename || file.filename);
+      }
+      extra.pr = pr;
+      extra.changes = names;
+      if (!names.some(Scope.source)) throw Error('No supported source paths changed in this PR.');
+    }
+    progress('Getting GitHub tree', 0, 1);
+    let tree;
+    try {
+      const res = await request(
+        'https://api.github.com/repos/' +
+          repo +
+          '/git/trees/' +
+          encodeURIComponent(ref) +
+          '?recursive=1',
+        18000,
+      );
+      if (!res.ok)
+        throw Error(
+          res.status === 404
+            ? 'Repository or branch not found. For private projects, open a local folder.'
+            : res.status === 403 || res.status === 429
+              ? 'GitHub rate limit reached. Use a folder or ZIP file instead.'
+              : 'GitHub returned ' + res.status + '.',
+        );
+      tree = await res.json();
+    } catch (e) {
+      signal.throwIfAborted();
+      throw Error(e.message + ' Check the link or open a local ZIP.');
+    }
+    if (tree.truncated)
+      throw Error('GitHub returned a partial tree. Open a ZIP or select a smaller local directory.');
+    const revision = tree.sha;
+    let directFails = 0,
+      cdnFails = 0;
+    const entries = tree.tree
+      .filter((x) => x.type === 'blob' && x.mode !== '120000')
+      .map((e) => ({
+        path: e.path,
+        size: e.size,
+        async read() {
+          const name = e.path.split('/').map(encodeURIComponent).join('/');
+          const mirrors = [
+            'https://cdn.jsdelivr.net/gh/' + repo + '@' + revision + '/' + name,
+            'https://raw.githubusercontent.com/' + repo + '/' + revision + '/' + name,
+          ];
+          for (let j = 0; j < mirrors.length; j++) {
+            if ((j === 1 && directFails >= 5) || (!j && cdnFails >= 12)) continue;
+            try {
+              const r = await request(mirrors[j], 7500);
+              if (r.ok) {
+                const bytes = await r.arrayBuffer();
+                if (bytes.byteLength === e.size) return new TextDecoder().decode(bytes);
+              }
+            } catch {
+              signal.throwIfAborted();
+              if (j) directFails++;
+              else cdnFails++;
+            }
+          }
+          throw Error('File unavailable');
+        },
+      }));
+    const result = await scan(
+      entries,
+      { repo, source: 'github', ref: revision, ...extra },
+      progress,
+      signal,
+    );
+    if (pr && !result.files.some((f) => result.changes.includes(f.path)))
+      throw Error('No changed paths are in the base map. New files and omitted files cannot be traced.');
+    return result;
+  }
+  return { local, zip, github, parseRepo };
+})();
+
+// Orthographic renderer. A depth-sorted stack of shaded cuboids also serves as the picking mesh.
+class City {
+  constructor(canvas, select) {
+    this.el = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.select = select;
+    this.files = [];
+    this.focus = -1;
+    this.hot = -1;
+    this.mesh = [];
+    this.sites = [];
+    this.reset();
+    this.bind();
+    new ResizeObserver(() => this.resize()).observe(canvas);
+    this.reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.back = document.createElement('canvas');
+    this.resize();
+    const tick = (t) => {
+      if (
+        this.files.length &&
+        !document.hidden &&
+        (this.dirty || (!this.reduce && t - (this.last || 0) > 35))
+      ) {
+        this.draw(t);
+        this.last = t;
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+  reset() {
+    this.pitch = 0.525;
+    this.angle = 0.56;
+    this.panX = this.panY = 0;
+    this.zoom = 1;
+    this.dirty = true;
+  }
+  resize() {
+    const dpr = Math.min(2, devicePixelRatio || 1),
+      w = this.el.clientWidth,
+      h = this.el.clientHeight;
+    if (this.w === w && this.h === h && this.ratio === dpr) return;
+    this.w = w;
+    this.h = h;
+    this.ratio = dpr;
+    for (const c of [this.el, this.back]) {
+      c.width = Math.round(w * dpr);
+      c.height = Math.round(h * dpr);
+    }
+    this.dirty = true;
+  }
+  setFiles(files) {
+    this.files = files;
+    this.reset();
+    this.hot = -1;
+    this.filter = null;
+    const groups = new Map();
+    for (const f of files) {
+      const parts = f.path.split('/');
+      parts.pop();
+      const group = parts[0] || '(root)';
+      if (!groups.has(group)) groups.set(group, []);
+      groups.get(group).push(f);
+    }
+    let sets = [...groups];
+    if (sets.length === 1 && files.length > 12) {
+      const p = sets[0][0],
+        sub = new Map();
+      for (const f of files) {
+        const folder =
+          Scope.dir(f.path)
+            .slice(p.length + 1)
+            .split('/')[0] || p;
+        if (!sub.has(folder)) sub.set(folder, []);
+        sub.get(folder).push(f);
+      }
+      sets = [...sub];
+    }
+    sets.sort((a, b) => b[1].length - a[1].length);
+    if (sets.length > 8)
+      sets = [...sets.slice(0, 7), ['Other folders', sets.slice(7).flatMap((a) => a[1])]];
+    const palette = [
+      '#4ae1c1',
+      '#9b88ff',
+      '#ffad64',
+      '#67b0ff',
+      '#f67eb0',
+      '#eee26c',
+      '#6cd6ff',
+      '#cd86ee',
+    ];
+    const index = sets.findIndex(([key]) => /^(lib|src|app|packages|source)$/i.test(key));
+    if (index > 0 && sets[index][1].length >= sets[0][1].length * 0.45)
+      sets.unshift(...sets.splice(index, 1));
+    const heights = files.map((f) => f.lines || 1).sort((a, b) => a - b);
+    this.unit = heights[Math.floor(0.94 * (heights.length - 1))] || 1;
+    this.top = Math.max(1, ...files.map((f) => f.users.length));
+    this.sites = sets.map(([name, items], i) => {
+      const count = items.length;
+      const cols = Math.ceil(Math.sqrt(count * 1.1)),
+        rows = Math.ceil(count / cols);
+      const color = palette[i];
+      const slots = Array.from({ length: cols * rows }, (_, k) => ({
+        x: (k % cols) - (cols - 1) / 2,
+        z: Math.floor(k / cols) - (rows - 1) / 2,
+      }));
+      const dist = (s) => s.x * s.x + s.z * s.z;
+      slots.sort((a, b) => dist(a) - dist(b));
+      const score = (f) => Math.sqrt(f.lines || 1) + Math.sqrt(f.users.length) * 3;
+      const hash = (f) => Math.abs((Math.sin(f.id * 31.611) * 11) % 1);
+      const sorted = items
+        .slice()
+        .sort((a, b) => score(b) * (1 + hash(b) * 1.6) - score(a) * (1 + hash(a) * 1.6));
+      const width = cols + 0.54,
+        depth = rows + 0.54;
+      for (let j = 0; j < count; j++) {
+        const f = sorted[j],
+          s = slots[j];
+        Object.assign(f, { color, group: name, x: s.x, z: s.z });
+      }
+      return { name, color, items, width, depth, x: 0, z: 0 };
+    });
+    const boxes = this.sites;
+    const rowMax = Math.max(
+      (boxes[0]?.width || 1) + (boxes[1]?.width || 0) + 1.1,
+      Math.sqrt(files.length) * 1.5,
+    );
+    let rows = [[]],
+      x = 0;
+    for (const b of boxes) {
+      if (x && x + b.width > rowMax + 0.05) {
+        rows.push([]);
+        x = 0;
+      }
+      rows.at(-1).push(b);
+      x += b.width + 0.78;
+    }
+    let z = 0;
+    for (const row of rows) {
+      const depth = Math.max(...row.map((b) => b.depth));
+      let left = -(row.reduce((n, b) => n + b.width + 0.78, 0) - 0.78) / 2;
+      for (const b of row) {
+        b.x = left + b.width / 2;
+        b.z = z + (row === rows[0] ? depth - b.depth / 2 : b.depth / 2);
+        left += b.width + 0.78;
+      }
+      z += depth + 0.78;
+    }
+    for (const b of boxes) {
+      b.z -= (z - 0.78) / 2;
+      for (const f of b.items) {
+        f.x += b.x;
+        f.z += b.z;
+      }
+    }
+    this.metric = 'lines';
+    this.links = [];
+    this.reach = null;
+  }
+  update(focus, metric, reach, filter, route = null) {
+    this.trail = route == null || !reach ? null : Scope.chain(reach, route);
+    this.focus = focus;
+    this.metric = metric;
+    this.reach = reach;
+    this.filter = filter;
+    const file = this.files[focus];
+    const targets = reach
+      ? [...reach]
+          .filter(([, v]) => v.via != null)
+          .sort((a, b) => a[1].depth - b[1].depth)
+          .map(([id, v]) => [v.via, id])
+      : [...file.imports.map((i) => [focus, i]), ...file.users.map((i) => [i, focus])];
+    const cap = reach ? 58 : 17;
+    this.links = this.trail
+      ? this.trail.slice(1).map((id, j) => [id, this.trail[j]])
+      : targets.length <= cap
+        ? targets
+        : Array.from(
+            { length: cap },
+            (_, i) => targets[Math.round((i * (targets.length - 1)) / (cap - 1))],
+          );
+    this.dirty = true;
+  }
+  height(f) {
+    const h =
+      this.metric === 'users'
+        ? Math.sqrt(f.users.length / this.top)
+        : Math.sqrt((f.lines || 1) / this.unit);
+    return (
+      (0.34 + Math.min(1.58, h) * 2.62) *
+      Math.min(1.5, Math.max(0.46, Math.sqrt(this.files.length) / 12))
+    );
+  }
+  basis() {
+    const c = Math.cos(this.angle),
+      s = Math.sin(this.angle),
+      t = Math.sin(this.pitch),
+      u = Math.cos(this.pitch);
+    this.depth = (x, z) => x * s + z * c;
+    const proj = (x, z, y = 0) => [x * c - z * s, (x * s + z * c) * t - y * u];
+    let minX = Infinity,
+      minY = Infinity,
+      maxX = -Infinity,
+      maxY = -Infinity;
+    for (const b of this.sites)
+      for (const dx of [-0.5, 0.5])
+        for (const dz of [-0.5, 0.5]) {
+          const [x, y] = proj(b.x + b.width * dx, b.z + b.depth * dz);
+          minX = Math.min(minX, x);
+          maxX = Math.max(maxX, x);
+          minY = Math.min(minY, y);
+          maxY = Math.max(maxY, y);
+        }
+    for (const f of this.files) {
+      f.ht = this.height(f);
+      minY = Math.min(minY, proj(f.x, f.z, f.ht)[1] - 0.48);
+    }
+    const compact = this.w < 620,
+      top = compact ? 66 : 94,
+      bottom = compact ? 58 : 78;
+    const scale =
+      Math.min(
+        (this.w - (compact ? 27 : 65)) / (maxX - minX),
+        Math.max(100, this.h - top - bottom) / (maxY - minY),
+      ) * this.zoom;
+    const ox = this.w / 2 - ((minX + maxX) * scale) / 2 + this.panX;
+    const oy = (this.h + top - bottom) / 2 - ((minY + maxY) * scale) / 2 + this.panY;
+    this.project = (x, z, y = 0) => {
+      const p = proj(x, z, y);
+      return [ox + p[0] * scale, oy + p[1] * scale];
+    };
+    this.scale = scale;
+    this.sy = scale * u;
+  }
+  drawStatic() {
+    const g = this.back.getContext('2d'),
+      w = this.w,
+      h = this.h;
+    g.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
+    g.fillStyle = '#0a0d13';
+    g.fillRect(0, 0, w, h);
+    const halo = g.createRadialGradient(
+      w * 0.48,
+      h * 0.48,
+      1,
+      w * 0.48,
+      h * 0.48,
+      Math.max(w, h) * 0.68,
+    );
+    halo.addColorStop(0, '#182231');
+    halo.addColorStop(1, '#090c12');
+    g.fillStyle = halo;
+    g.fillRect(0, 0, w, h);
+    this.basis();
+    this.mesh = [];
+    const P = this.project,
+      k = this.scale;
+    function poly(points, fill, stroke, width = 1) {
+      g.beginPath();
+      g.moveTo(...points[0]);
+      for (let i = 1; i < points.length; i++) g.lineTo(...points[i]);
+      g.closePath();
+      if (fill) {
+        g.fillStyle = fill;
+        g.fill();
+      }
+      if (stroke) {
+        g.lineWidth = width;
+        g.strokeStyle = stroke;
+        g.stroke();
+      }
+    }
+    function quad(x, z, a, b, y = 0) {
+      return [P(x - a, z - b, y), P(x + a, z - b, y), P(x + a, z + b, y), P(x - a, z + b, y)];
+    }
+    function line(a, b, c, l = 1) {
+      g.strokeStyle = c;
+      g.lineWidth = l;
+      g.beginPath();
+      g.moveTo(...a);
+      g.lineTo(...b);
+      g.stroke();
+    }
+    const step = Math.max(1, Math.ceil(21 / k));
+    const lim = Math.min(550, Math.ceil(((w + h + Math.abs(this.panX) + Math.abs(this.panY)) * 2) / k));
+    g.lineJoin = 'round';
+    for (let j = 0; j <= lim; j += step)
+      for (let i of j ? [j, -j] : [0]) {
+        const c = i % (step * 5) === 0 ? '#b7d6fc15' : '#c2d9ff0b';
+        line(P(i, -lim), P(i, lim), c, 0.72);
+        line(P(-lim, i), P(lim, i), c, 0.72);
+      }
+    for (const b of this.sites) {
+      const c = b.color,
+        x = b.x,
+        z = b.z,
+        dx = b.width / 2,
+        dz = b.depth / 2;
+      const top = quad(x, z, dx, dz),
+        low = quad(x, z, dx, dz, -0.19);
+      for (let i = 0; i < 4; i++)
+        poly([top[i], top[(i + 1) % 4], low[(i + 1) % 4], low[i]], '#121a25', c + '3b', 0.8);
+      poly(top, '#0f141e');
+      poly(top, c + '13', c + '68', 1);
+      for (const f of b.items) {
+        poly(quad(f.x, f.z, 0.49, 0.49), c + '09', c + '18', 0.72);
+        poly(quad(f.x - 0.045, f.z + 0.035, 0.45, 0.45), '#00000055');
+      }
+    }
+    const order = this.files.slice().sort((a, b) => this.depth(a.x, a.z) - this.depth(b.x, b.z));
+    const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const shade = (c, m, b = 0) =>
+      'rgb(' + c.map((n) => Math.min(255, Math.floor(n * m + b))).join(',') + ')';
+    const faded = (f) => this.filter && this.filter !== f.group;
+    for (const f of order) {
+      const active = f.id === this.focus || this.reach?.get(f.id)?.depth === 0;
+      const c = rgb(
+        this.reach
+          ? active
+            ? '#ffb35b'
+            : this.reach.has(f.id)
+              ? f.test
+                ? '#b89cff'
+                : '#f5827f'
+              : '#46566a'
+          : f.color,
+      );
+      const d =
+        this.trail && !this.trail.includes(f.id)
+          ? 0.16
+          : faded(f)
+            ? 0.18
+            : this.reach && !this.reach.has(f.id)
+              ? 0.48
+              : 1;
+      const size = 0.368;
+      const bottom = quad(f.x, f.z, size, size);
+      const top = quad(f.x, f.z, size, size, f.ht);
+      const center = P(f.x, f.z, f.ht);
+      f.screen = center;
+      if (center[0] < -k || center[0] > w + k || center[1] > h + k || center[1] + this.sy * f.ht < -k)
+        continue;
+      const faces = [];
+      for (let i = 0; i < 4; i++) {
+        const n = (i + 1) % 4;
+        if (top[i][0] <= top[n][0]) continue;
+        const pts = [top[i], top[n], bottom[n], bottom[i]];
+        const intensity = top[i][1] < top[n][1] ? 0.39 : 0.68;
+        const gradient = g.createLinearGradient(0, center[1], 0, center[1] + this.sy * f.ht);
+        gradient.addColorStop(0, shade(c, d * intensity + 0.045, 7));
+        gradient.addColorStop(1, shade(c, d * intensity * 0.39, 8));
+        poly(pts, gradient, shade(c, d * 0.73, 8), k < 12 ? 0.45 : 0.76);
+        const floors = Math.min(30, Math.floor((f.ht * this.sy) / 5.2));
+        if (k > 12 && d > 0.6 && floors >= 2) {
+          for (let j = 1; j < floors; j++) {
+            const y = (f.ht * this.sy * j) / floors;
+            const p = top[i],
+              q = top[n];
+            const a = 0.11,
+              b = 0.89;
+            const bright = (j * 13 + f.id * 7) % 11 < 2;
+            line(
+              [p[0] + (q[0] - p[0]) * a, p[1] + (q[1] - p[1]) * a + y],
+              [p[0] + (q[0] - p[0]) * b, p[1] + (q[1] - p[1]) * b + y],
+              bright ? '#ffffff52' : '#070e2347',
+              bright ? 1.05 : 1.35,
+            );
+          }
+        }
+        faces.push(pts);
+      }
+      poly(
+        top,
+        shade(c, d * 0.86, active ? 38 : 12),
+        shade(c, d, active ? 135 : 48),
+        active ? 1.6 : 0.9,
+      );
+      if (k > 16 && f.ht > 1.1)
+        poly(quad(f.x, f.z, 0.267, 0.267, f.ht), shade(c, d * 0.73, 15), shade(c, d, 15), 0.7);
+      if (active) {
+        const hi = this.reach ? '#ffbf6b' : '#e1fffa';
+        g.shadowColor = hi;
+        g.shadowBlur = 10;
+        poly(top, '#ffffff55', hi, 1.55);
+        for (const j of new Set(faces.flatMap((face) => [top.indexOf(face[0]), top.indexOf(face[1])])))
+          line(top[j], bottom[j], hi, 1.3);
+        g.shadowBlur = 0;
+      }
+      this.mesh.push({ id: f.id, faces: [top, ...faces] });
+    }
+    this.dirty = false;
+  }
+  draw(t) {
+    if (!this.w || !this.h) return;
+    if (this.dirty) this.drawStatic();
+    const g = this.ctx;
+    g.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
+    g.drawImage(this.back, 0, 0, this.w, this.h);
+    const active = this.files[this.focus],
+      maxY = this.h;
+    for (let l = 0; l < this.links.length; l++) {
+      const [from, to] = this.links[l],
+        a = this.files[from],
+        b = this.files[to];
+      if (!a.screen || !b.screen) continue;
+      const [x, y] = a.screen,
+        [u, v] = b.screen;
+      const gap = Math.hypot(x - u, y - v);
+      const lift = Math.min(193, 23 + gap * 0.34);
+      const mid = (x + u) / 2,
+        peak = Math.min(y, v) - lift;
+      const hi = !!this.trail || from === this.hot || to === this.hot;
+      const color = this.reach ? '#ffab74' : from === this.focus ? '#ffb76e' : '#b8fff3';
+      g.strokeStyle = color;
+      g.lineWidth = hi ? 2.2 : 1.05;
+      g.globalAlpha = hi ? 0.99 : this.reach ? 0.44 : 0.66;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.quadraticCurveTo(mid, peak, u, v);
+      g.stroke();
+      const p = (l * 0.382 + t / (1750 + (l % 8) * 153)) % 1,
+        q = 1 - p;
+      g.globalAlpha = hi ? 1 : 0.86;
+      g.fillStyle = color;
+      g.shadowBlur = 7;
+      g.shadowColor = color;
+      g.beginPath();
+      g.arc(
+        x * q * q + 2 * q * p * mid + u * p * p,
+        y * q * q + 2 * q * p * peak + v * p * p,
+        hi ? 3 : 2.05,
+        0,
+        Math.PI * 2,
+      );
+      g.fill();
+      g.shadowBlur = 0;
+    }
+    g.globalAlpha = 1;
+    const used = [];
+    const label = (point, text, c, primary, offset = 26) => {
+      const [x, y] = point;
+      if (x < 6 || x > this.w - 6 || y < -10 || y > maxY + 5) return;
+      g.font = (primary ? '600 12px ' : '500 11px ') + '"Cascadia Mono",Consolas,monospace';
+      const width = g.measureText(text).width + (primary ? 32 : 24),
+        h = primary ? 28 : 23;
+      const X = Math.max(4, Math.min(this.w - width - 4, x - width / 2)),
+        Y = y - h - offset;
+      if (
+        !primary &&
+        (Y < 62 ||
+          Y > this.h - 80 ||
+          used.some((r) => X < r[2] + 9 && X + width > r[0] - 9 && Y < r[3] + 8 && Y + h > r[1] - 8))
+      )
+        return;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x, Y + h);
+      g.strokeStyle = c + '98';
+      g.stroke();
+      g.fillStyle = c;
+      g.beginPath();
+      g.arc(x, y, primary ? 3 : 2, 0, 7);
+      g.fill();
+      g.beginPath();
+      g.roundRect(X, Y, width, h, primary ? 7 : 5);
+      g.fillStyle = primary ? '#121922' : '#0c111be6';
+      g.fill();
+      g.strokeStyle = c + (primary ? 'd8' : '65');
+      g.stroke();
+      g.fillStyle = c;
+      g.textBaseline = 'middle';
+      g.fillText(text, X + (primary ? 16 : 12), Y + h / 2 + 0.5);
+      used.push([X, Y, X + width, Y + h]);
+    };
+    const shorten = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+    if (this.trail) {
+      this.trail.forEach((id, i) => {
+        const f = this.files[id],
+          [x, y] = f.screen;
+        label(f.screen, shorten(f.name, 21), '#ffddb4', false, 22);
+        g.fillStyle = '#ffc786';
+        g.strokeStyle = '#281b11';
+        g.lineWidth = 1.6;
+        g.beginPath();
+        g.arc(x, y, 11, 0, 7);
+        g.fill();
+        g.stroke();
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillStyle = '#1c1511';
+        g.font = 'bold 12px Consolas, monospace';
+        g.fillText(i + 1, x, y);
+        g.textAlign = 'start';
+      });
+    } else if (active?.screen) label(active.screen, shorten(active.name, 27), '#f5f9ff', true, 32);
+    for (const b of this.sites) {
+      if (this.trail || (this.w < 540 && b.items.length < 5)) continue;
+      const point = this.project(b.x, b.z - 0.5 * b.depth);
+      label(point, shorten(b.name, 18), this.reach ? '#b9c3d2' : b.color, false, 15);
+    }
+    if (this.hot >= 0) {
+      const m = this.mesh.find((m) => m.id === this.hot);
+      if (m)
+        for (const f of m.faces) {
+          g.beginPath();
+          f.forEach((a) => g.lineTo(...a));
+          g.closePath();
+          g.fillStyle = '#ffffff47';
+          g.fill();
+          g.strokeStyle = '#fff';
+          g.stroke();
+        }
+    }
+  }
+  pick(x, y) {
+    for (let j = this.mesh.length - 1; j >= 0; j--) {
+      const m = this.mesh[j];
+      for (const p of m.faces) {
+        let inside = false;
+        for (let a = 0, b = p.length - 1; a < p.length; b = a++) {
+          if (
+            p[a][1] > y !== p[b][1] > y &&
+            x < ((p[b][0] - p[a][0]) * (y - p[a][1])) / (p[b][1] - p[a][1]) + p[a][0]
+          )
+            inside = !inside;
+        }
+        if (inside) return m.id;
+      }
+    }
+    return -1;
+  }
+  magnify(r, x = this.w / 2, y = this.h / 2) {
+    const next = Math.max(0.45, Math.min(5, this.zoom * r)),
+      factor = next / this.zoom;
+    this.panX = (this.panX - x + this.w / 2) * factor + x - this.w / 2;
+    this.panY = (this.panY - y + this.h / 2) * factor + y - this.h / 2;
+    this.zoom = next;
+    this.dirty = true;
+  }
+  bind() {
+    let drag = null,
+      moved = false,
+      dist = 0;
+    const el = this.el,
+      touches = new Map();
+    const distance = () => {
+      const [a, b] = [...touches.values()];
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
+    const hide = () => {
+      this.hot = -1;
+      this.onHover?.(null);
+      this.dirty = true;
+    };
+    el.onpointerdown = (e) => {
+      hide();
+      el.setPointerCapture(e.pointerId);
+      touches.set(e.pointerId, e);
+      if (touches.size === 2) {
+        dist = distance();
+        moved = true;
+        return;
+      }
+      drag = e;
+      moved = false;
+    };
+    el.onpointermove = (e) => {
+      if (!drag) {
+        const id = this.pick(e.offsetX, e.offsetY);
+        if (id !== this.hot) {
+          this.hot = id;
+          if (this.reduce) this.dirty = true;
+        }
+        el.style.cursor = id >= 0 ? 'pointer' : 'grab';
+        this.onHover?.(this.files[id], e);
+        return;
+      }
+      touches.set(e.pointerId, e);
+      if (touches.size > 1) {
+        const d = distance();
+        if (dist > 1) this.magnify(d / dist);
+        dist = d;
+        return;
+      }
+      const dx = e.clientX - drag.clientX,
+        dy = e.clientY - drag.clientY;
+      if (!moved && Math.abs(dx) + Math.abs(dy) < 4) return;
+      moved = true;
+      el.style.cursor = 'grabbing';
+      if (e.shiftKey || drag.button === 2) {
+        this.panX += dx;
+        this.panY += dy;
+      } else {
+        this.angle += dx * 0.007;
+        this.pitch = Math.max(0.18, Math.min(1.33, this.pitch + dy * 0.006));
+      }
+      drag = e;
+      this.dirty = true;
+    };
+    el.onpointerup = (e) => {
+      touches.delete(e.pointerId);
+      if (!moved && drag) {
+        const id = this.pick(e.offsetX, e.offsetY);
+        if (id >= 0) this.select(id);
+      }
+      drag = [...touches.values()][0] || null;
+      el.style.cursor = 'grab';
+    };
+    el.onpointercancel = () => {
+      touches.clear();
+      drag = null;
+      hide();
+    };
+    el.onpointerleave = hide;
+    el.oncontextmenu = (e) => e.preventDefault();
+    el.onwheel = (e) => {
+      e.preventDefault();
+      this.magnify(Math.exp(-Math.max(-220, Math.min(220, e.deltaY)) * 0.0015), e.offsetX, e.offsetY);
+    };
+  }
+}
+
+'use strict';
+const $ = (id) => document.getElementById(id);
+const esc = (s) =>
+  String(s).replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+  );
+const fmt = (n) => (n == null ? '—' : n.toLocaleString('en-US'));
+const examples = JSON.parse($('examples').textContent);
+const imported = JSON.parse($('snapshot').textContent);
+const sourceHTML = '<!doctype html>\n' + document.documentElement.outerHTML;
+const popup = $('popup'),
+  box = $('contents'),
+  info = $('info'),
+  tip = $('tooltip');
+let data,
+  files,
+  focusId,
+  metric = 'lines',
+  folder = null,
+  changing = false,
+  seeds = [],
+  unmatched = [],
+  reach = null,
+  tab = 'users',
+  route = null,
+  controller,
+  timer;
+const city = new City($('city'), (id) => pick(id));
+icons();
+function say(text) {
+  clearTimeout(timer);
+  $('toast').textContent = text;
+  $('toast').className = 'show';
+  timer = setTimeout(() => ($('toast').className = ''), 3000);
+}
+function link(path = '') {
+  if (!['github', 'example'].includes(data.source)) return '';
+  return (
+    'https://github.com/' +
+    data.repo +
+    (path
+      ? '/blob/' + encodeURIComponent(data.ref) + '/' + path.split('/').map(encodeURIComponent).join('/')
+      : '')
+  );
+}
+function modal(title, html) {
+  $('heading').textContent = title;
+  box.innerHTML = html + '<div id="err" role="alert"></div>';
+  if (!popup.open) popup.showModal();
+  popup.scrollTop = 0;
+}
+$('close').onclick = () => popup.close();
+popup.addEventListener('close', () => {
+  if (!popup.open) {
+    controller?.abort();
+    controller = null;
+  }
+});
+popup.addEventListener('click', (e) => {
+  if (e.target !== popup) return;
+  const r = popup.getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+    popup.close();
+});
+function tile(action, symbol, title, sub) {
+  return (
+    '<button class="basic" data-action="' +
+    action +
+    '">' +
+    icon(symbol) +
+    '<span>' +
+    esc(title) +
+    '<small>' +
+    esc(sub) +
+    '</small></span>' +
+    icon('right') +
+    '</button>'
+  );
+}
+function badge(f) {
+  const ink =
+    {
+      TypeScript: '#77baff',
+      JavaScript: '#f6cf67',
+      Java: '#ffa26a',
+      Python: '#77b6fa',
+      Kotlin: '#ca91fc',
+    }[f.language] || '#6ce8c3';
+  return (
+    '<span class="ext" style="--ink:' + ink + '">' + esc(Scope.ext(f.path).toUpperCase()) + '</span>'
+  );
+}
+function row(id, action = 'pick', text = null) {
+  const f = files[id];
+  return (
+    '<button class="listrow" data-action="' +
+    action +
+    '" data-id="' +
+    id +
+    '" title="' +
+    esc(f.path) +
+    '">' +
+    badge(f) +
+    '<span class="copy"><span class="cut">' +
+    esc(f.name) +
+    '</span><small class="cut">' +
+    esc(text || Scope.dir(f.path) || '(root)') +
+    '</small></span>' +
+    icon('right') +
+    '</button>'
+  );
+}
+function stats(values) {
+  return (
+    '<div class="stats">' +
+    values
+      .map(([val, label]) => '<div><strong>' + fmt(val) + '</strong><small>' + label + '</small></div>')
+      .join('') +
+    '</div>'
+  );
+}
+function init(next) {
+  if (!next.files?.length) throw Error('No supported source files found.');
+  data = next;
+  files = Scope.graph(data);
+  city.setFiles(files);
+  metric = 'lines';
+  $('measure').value = metric;
+  folder = null;
+  const [best] = files
+    .slice()
+    .sort(
+      (a, b) =>
+        b.users.length - a.users.length || b.imports.length - a.imports.length || b.lines - a.lines,
+    );
+  focusId = files.find((f) => data.selected === f.path)?.id ?? best.id;
+  tab = files[focusId].users.length ? 'users' : 'imports';
+  changing = false;
+  reach = null;
+  route = null;
+  seeds = [];
+  unmatched = [];
+  const names = data.repo.split('/');
+  $('repoName').innerHTML =
+    names.length === 2
+      ? esc(names[0]) + '<span>/</span><strong>' + esc(names[1]) + '</strong>'
+      : esc(data.repo);
+  document.title = data.repo + ' · RepoScope';
+  const missed = files.filter((f) => f.lines == null).length + (data.omitted || 0);
+  $('version').textContent = data.pr
+    ? 'PR #' + data.pr
+    : data.ref
+      ? data.ref.length > 20
+        ? data.ref.slice(0, 7)
+        : data.ref
+      : 'Local';
+  const source =
+    {
+      example: 'Example snapshot',
+      github: 'GitHub snapshot',
+      folder: 'Local folder',
+      zip: 'Local ZIP',
+      cli: 'Local scan',
+    }[data.source] || 'Snapshot';
+  $('status').textContent =
+    (data.pr ? 'PR #' + data.pr + ' · Base revision' : source) +
+    '  ·  ' +
+    (missed ? missed + ' skipped, partial map' : 'Static import analysis');
+  $('pulse').style.background = missed ? '#ffd585' : 'var(--green)';
+  $('stats').innerHTML =
+    fmt(files.length) +
+    ' files<i></i>' +
+    fmt(files.reduce((n, f) => n + (f.lines || 0), 0)) +
+    ' lines<i></i>' +
+    fmt(files.reduce((n, f) => n + f.imports.length, 0)) +
+    ' imports';
+  $('groups').innerHTML = city.sites
+    .map(
+      (b, i) =>
+        '<button data-action="group" data-id="' +
+        i +
+        '" title="Highlight ' +
+        esc(b.name) +
+        ' · ' +
+        b.items.length +
+        ' files" aria-pressed="false"><span class="dot" style="--c:' +
+        b.color +
+        '"></span><span class="cut">' +
+        esc(b.name) +
+        '</span></button>',
+    )
+    .join('');
+  document.body.classList.remove('focus');
+  if (data.changes?.length) startImpact(data.changes);
+  else refresh();
+  if (missed) say('Partial map · ' + missed + ' files skipped. See scan details.');
+}
+function map() {
+  city.update(focusId, metric, reach, folder, route);
+  $('groups').hidden = changing;
+  $('impactKey').hidden = !changing;
+  $('mode').textContent = changing ? (route == null ? 'Change impact' : 'Import chain') : 'Code city';
+  [...$('groups').children].forEach((b, i) =>
+    b.setAttribute('aria-pressed', city.sites[i].name === folder ? 'true' : 'false'),
+  );
+}
+function pick(id, force = false) {
+  if (!files[id]) return;
+  if (changing && !force) {
+    if (seeds.includes(id)) {
+      if (seeds.length === 1) {
+        say('Use Back to exit impact mode.');
+        return;
+      }
+      seeds = seeds.filter((i) => i !== id);
+    } else seeds.push(id);
+    focusId = seeds.at(-1);
+    route = null;
+  } else {
+    changing = false;
+    reach = null;
+    route = null;
+    focusId = id;
+    tab = files[id].users.length ? 'users' : 'imports';
+    unmatched = [];
+  }
+  if (files[id].group !== folder) folder = null;
+  refresh();
+}
+function startImpact(names) {
+  if (names) {
+    const ids = new Map(files.map((f) => [f.path, f.id]));
+    const found = names.filter((n) => ids.has(n)).map((n) => ids.get(n));
+    if (!found.length)
+      throw Error('No changed files match this map. Use a diff from the same repository.');
+    seeds = [...new Set(found)];
+    unmatched = names.filter((n) => !ids.has(n));
+  } else {
+    seeds = [focusId];
+    unmatched = [];
+  }
+  changing = true;
+  focusId = seeds[0];
+  tab = 'affected';
+  route = null;
+  folder = null;
+  refresh();
+}
+function refresh() {
+  info.className = changing ? 'impact' : '';
+  const selected = files[focusId];
+  if (changing) reach = Scope.impact(files, seeds);
+  let listA, listB, detail, headers;
+  if (!changing) {
+    listA = selected.users;
+    listB = selected.imports;
+    headers = [
+      ['users', 'Used by', listA],
+      ['imports', 'Imports', listB],
+    ];
+    const remote = link(selected.path);
+    detail =
+      '<div class="cap">File inspector' +
+      (remote
+        ? '<a href="' +
+          esc(remote) +
+          '" target="_blank" rel="noopener noreferrer">View source ' +
+          icon('out') +
+          '</a>'
+        : '') +
+      '</div>' +
+      '<div class="fileline">' +
+      badge(selected) +
+      '<h2 class="cut" title="' +
+      esc(selected.name) +
+      '">' +
+      esc(selected.name) +
+      '</h2></div>' +
+      '<div class="path">' +
+      esc(selected.path) +
+      '</div>' +
+      stats([
+        [selected.lines, 'Lines'],
+        [listB.length, 'Imports'],
+        [listA.length, 'Used by'],
+      ]) +
+      '<div class="btnrow"><button data-action="impact" class="mint">' +
+      icon('impact') +
+      'Trace impact</button><button data-action="patch">' +
+      icon('diff') +
+      'Load diff</button></div>';
+  } else {
+    listA = [...reach.keys()].filter((i) => reach.get(i).depth > 0);
+    listB = [...reach.keys()].filter((i) => files[i].test);
+    headers = [
+      ['affected', 'Downstream', listA],
+      ['tests', 'Tests', listB],
+    ];
+    detail =
+      '<div class="cap"><button class="plain" data-action="back">' +
+      icon('left') +
+      'File inspector</button><button class="plain" data-action="patch">Load diff ' +
+      icon('diff') +
+      '</button></div>' +
+      '<h2>Change impact</h2><div class="seeds">' +
+      seeds
+        .map(
+          (i) =>
+            '<button title="' +
+            esc(files[i].path) +
+            '" data-action="pick" data-id="' +
+            i +
+            '"><span class="cut">' +
+            esc(files[i].name) +
+            '</span>' +
+            (seeds.length > 1 ? icon('close') : '') +
+            '</button>',
+        )
+        .join('') +
+      '</div>' +
+      stats([
+        [seeds.length, 'Changed'],
+        [listA.length, 'Downstream'],
+        [listB.length, 'Tests'],
+      ]) +
+      '<div class="btnrow"><button class="mint" data-action="copy">' +
+      icon('copy') +
+      'Copy report</button><button data-action="saveReport">' +
+      icon('download') +
+      ' .md</button></div>';
+    if (unmatched.length)
+      detail +=
+        '<button class="plain" data-action="missing">' +
+        unmatched.length +
+        ' paths outside this map ' +
+        icon('info') +
+        '</button>';
+  }
+  info.innerHTML =
+    '<div class="block">' +
+    detail +
+    '</div><div class="tabs">' +
+    headers
+      .map(
+        ([key, title, list]) =>
+          '<button data-action="' +
+          key +
+          '" aria-pressed="' +
+          (key === tab) +
+          '">' +
+          title +
+          '<span class="counter">' +
+          list.length +
+          '</span></button>',
+      )
+      .join('') +
+    '</div><div class="list" id="links"></div><div class="safety">' +
+    (changing
+      ? data.pr
+        ? 'PR #' +
+          data.pr +
+          ' · Base revision. Open a row to trace its imports. Tests have not been run.'
+        : 'Select buildings to combine changes. Open a row to trace its imports. Tests have not been run.'
+      : selected.lines == null
+        ? 'This file was unavailable. Outgoing imports are unknown.'
+        : 'Select a building to inspect it. Drop a Git diff to trace multiple changes.') +
+    '</div>';
+  const ids = tab === headers[0][0] ? listA : listB;
+  const list = $('links');
+  if (!ids.length)
+    list.innerHTML =
+      '<p class="empty">' +
+      (tab === 'tests'
+        ? 'No test files found along these import paths.'
+        : 'No ' +
+          (tab === 'imports' ? 'internal imports' : 'downstream files') +
+          ' found in this map.') +
+      '</p>';
+  else
+    list.innerHTML = ids
+      .map((i) => {
+        if (!changing) return row(i);
+        const depth = reach.get(i).depth;
+        return (
+          row(
+            i,
+            'trace',
+            (depth === 0 ? 'Changed' : depth === 1 ? 'Direct' : depth + ' hops') + ' · ' + files[i].path,
+          ) +
+          (route === i
+            ? '<div class="route">' +
+              Scope.chain(reach, i)
+                .map((k, j) => '<div>' + (j + 1) + '. ' + esc(files[k].path) + '</div>')
+                .join('<i>↓ imports</i>') +
+              '<button data-action="inspect" data-id="' +
+              i +
+              '">Inspect file ' +
+              icon('right') +
+              '</button></div>'
+            : '')
+        );
+      })
+      .join('');
+  info.scrollTop = 0;
+  map();
+}
+function openRepo() {
+  modal(
+    'Open a repository',
+    '<p class="note">Paste a public GitHub repo or pull request URL. Local files stay on this device.</p>' +
+      '<form id="repoForm"><input class="textbox" id="repoInput" aria-label="Public repository" placeholder="owner/repo or GitHub PR link" required autocomplete="off"><button class="mint">Map repo</button></form>' +
+      '<div class="btnrow"><button data-action="folder">' +
+      icon('folder') +
+      'Local folder</button><button data-action="zip">' +
+      icon('file') +
+      'Open ZIP</button></div>' +
+      '<p class="note">JS, TS, Vue, Svelte, Python, Java and Kotlin. GitHub scans read up to 450 files via GitHub and jsDelivr. Use a local folder for larger projects.</p>' +
+      '<div class="cap">Explore examples</div>' +
+      examples
+        .map((e, i) =>
+          tile(
+            'example' + i,
+            'repo',
+            e.repo,
+            (e.pr ? 'PR #' + e.pr + ' · impact preview' : e.ref) +
+              ' · ' +
+              e.files.length +
+              ' source files',
+          ),
+        )
+        .join(''),
+  );
+  $('repoForm').onsubmit = (e) => {
+    e.preventDefault();
+    load('github', $('repoInput').value);
+  };
+  $('repoInput').focus();
+}
+async function load(type, input) {
+  controller?.abort();
+  const run = new AbortController();
+  controller = run;
+  modal(
+    'Mapping repository',
+    '<p class="note" id="loading">Indexing files…</p><progress id="bar"></progress><div><button data-action="cancel">Cancel</button></div>',
+  );
+  const update = (text, n, total) => {
+    if (run.signal.aborted) return;
+    $('loading').textContent = text + ' · ' + n + ' / ' + total;
+    $('bar').max = total;
+    $('bar').value = n;
+  };
+  try {
+    const next = await Loader[type](input, update, run.signal);
+    if (!run.signal.aborted) {
+      init(next);
+      popup.close();
+    }
+  } catch (e) {
+    if (!run.signal.aborted) {
+      openRepo();
+      $('err').textContent = e.message || 'Could not read these files.';
+    }
+  }
+}
+function search() {
+  modal(
+    changing ? 'Add or remove a file' : 'Find a file',
+    '<input type="search" id="query" class="textbox" placeholder="Search by name or path" aria-label="Search by name or path"><div id="matches" class="list"></div>',
+  );
+  const q = $('query');
+  const show = () => {
+    const s = q.value.trim().toLowerCase();
+    const list = files
+      .filter((f) => f.path.toLowerCase().includes(s))
+      .sort(
+        (a, b) =>
+          Number(b.name.toLowerCase().startsWith(s)) - Number(a.name.toLowerCase().startsWith(s)) ||
+          b.users.length - a.users.length,
+      );
+    $('matches').innerHTML =
+      list
+        .slice(0, 100)
+        .map((f) => row(f.id, 'result', f.path))
+        .join('') || '<p class="empty">No matching paths.</p>';
+  };
+  q.oninput = show;
+  show();
+  q.focus();
+  q.onkeydown = (e) => {
+    if (e.key === 'Enter') $('matches').firstElementChild?.click();
+    if (e.key === 'ArrowDown') $('matches').firstElementChild?.focus();
+  };
+}
+function diff(text = '') {
+  modal(
+    'Trace a Git diff',
+    '<p class="note">Paste a unified diff or drop a .patch file. Only file paths are matched against the open snapshot. Use a matching base revision for the most accurate results.</p><textarea id="diffInput" rows="7" aria-label="Diff text" placeholder="Paste the output of git diff here…"></textarea><div class="btnrow"><button class="mint" data-action="apply">Trace changes</button><button data-action="browseDiff">Choose file</button></div>',
+  );
+  $('diffInput').value = text;
+  $('diffInput').focus();
+}
+async function readDiff(file) {
+  if (file.size > 8000000) {
+    say('Diff exceeds 8 MB. Paste the file headers only.');
+    return;
+  }
+  diff(await file.text());
+  applyDiff();
+}
+function applyDiff() {
+  const changed = Scope.patchNames($('diffInput').value);
+  try {
+    if (!changed.length)
+      throw Error('No diff headers found. Paste a unified Git diff with +++ and --- paths.');
+    startImpact(changed);
+    popup.close();
+  } catch (e) {
+    $('err').textContent = e.message;
+  }
+}
+function exportMenu() {
+  modal(
+    'Export',
+    tile(
+      'html',
+      'map',
+      'Interactive map',
+      'A portable HTML file with paths and connections, without source text.',
+    ) +
+      tile('png', 'image', 'City image', 'PNG of the current view.') +
+      tile('saveReport', 'file', 'Review report', 'Markdown with import chains and candidate tests.') +
+      tile('copy', 'copy', 'Copy report', 'Paste directly into a pull request or editor.') +
+      '<p class="note" style="margin-top:14px">Exports include repository and file names. Review them before sharing.</p>',
+  );
+}
+function details() {
+  const skipped = files.filter((f) => f.lines == null).length + (data.omitted || 0);
+  modal(
+    'About this map',
+    '<h3 class="cut">' +
+      esc(data.repo) +
+      '</h3><p class="path">' +
+      esc(data.ref || 'Local snapshot') +
+      '</p>' +
+      stats([
+        [files.length, 'Files'],
+        [files.filter((f) => f.test).length, 'Test files'],
+        [skipped, 'Skipped'],
+      ]) +
+      (data.pr
+        ? '<p class="note">This snapshot traces existing imports at the PR base revision. New paths cannot be traced. Renames use the original path.</p><a class="btn" href="' +
+          link() +
+          '/pull/' +
+          Number(data.pr) +
+          '" target="_blank" rel="noopener">View pull request ' +
+          icon('out') +
+          '</a>'
+        : '') +
+      '<p class="note">Each building is one supported source file. Height scales with lines or direct importers, capped for readability. Colors group folders. The map draws a sample of dense connections. The inspector lists all resolved edges.</p>' +
+      '<p class="note">Impact follows internal imports in reverse. A chain indicates a possible dependency. It cannot prove that a change will break a test. Runtime imports, aliases, plugin wiring and unsupported files may be missing.</p>' +
+      '<p class="note">The test list is inferred from filenames and folders. It may include fixtures or helpers.</p><p class="note">Source files over 512 KiB, vendored and generated paths are excluded from full analysis. File limits are 450 for GitHub and 2,500 for local browser imports. The CLI can map larger projects.</p>' +
+      (link() ? tile('visit', 'github', 'View on GitHub', data.repo) : ''),
+  );
+}
+function guide() {
+  modal(
+    'Explore RepoScope',
+    '<p class="note">Pick a building, choose Trace impact and open a downstream row to see the chain. For a real review, drop a Git diff anywhere on the map.</p>' +
+      '<div class="cap">Controls</div><div class="guide">' +
+      [
+        ['Orbit', 'Drag'],
+        ['Pan', 'Shift + drag'],
+        ['Zoom', 'Scroll or pinch'],
+        ['Search files', '/ or Ctrl + K'],
+        ['Trace impact', 'I'],
+        ['Load diff', 'D'],
+        ['Focus map', 'F'],
+        ['Reset view', 'R'],
+        ['Leave impact', 'Esc'],
+      ]
+        .map(([a, b]) => '<span>' + a + '</span><span>' + b + '</span>')
+        .join('') +
+      '</div>' +
+      tile('details', 'info', 'How the map works', 'Coverage, limits and snapshot details'),
+  );
+}
+function download(name, type, content) {
+  const link = document.createElement('a');
+  const url = URL.createObjectURL(content instanceof Blob ? content : new Blob([content], { type }));
+  link.href = url;
+  link.download = data.repo.replace(/[^a-z\d._-]/gi, '-') + '-' + name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 25000);
+}
+function report() {
+  return Scope.report(data, changing ? seeds : [focusId], unmatched);
+}
+function portable() {
+  const changes = changing ? [...seeds.map((i) => files[i].path), ...unmatched] : [];
+  const payload = JSON.stringify({ ...data, changes, selected: files[focusId].path }).replaceAll(
+    '<',
+    '\\u003c',
+  );
+  const token = 'id="snapshot">';
+  const start = sourceHTML.indexOf(token) + token.length;
+  const end = sourceHTML.indexOf('</scr' + 'ipt>', start);
+  return sourceHTML.slice(0, start) + payload + sourceHTML.slice(end);
+}
+async function copy() {
+  const text = report();
+  try {
+    await navigator.clipboard.writeText(text);
+    popup.close();
+    say('Markdown report copied');
+  } catch {
+    modal('Copy your report', '<textarea rows="14" id="manual" readonly></textarea>');
+    $('manual').value = text;
+    $('manual').select();
+  }
+}
+const actions = {
+  impact: () => startImpact(),
+  back: () => pick(focusId, true),
+  inspect: (i) => pick(i, true),
+  pick,
+  patch: () => diff(),
+  apply: applyDiff,
+  copy,
+  details,
+  cancel: () => popup.close(),
+  zip: () => $('archive').click(),
+  folder: () => $('directory').click(),
+  browseDiff: () => $('patchfile').click(),
+  missing: () =>
+    modal(
+      'Outside this map',
+      '<p class="note">Deleted, unsupported or missing paths</p>' +
+        unmatched.map((p) => '<div class="path">' + esc(p) + '</div>').join(''),
+    ),
+  trace: (i) => {
+    const top = $('links').scrollTop,
+      old = info.scrollTop;
+    route = route === i ? null : i;
+    refresh();
+    $('links').scrollTop = top;
+    info.scrollTop = old;
+    if (route != null) info.querySelector('.route').scrollIntoView({ block: 'nearest' });
+  },
+  result: (i) => {
+    popup.close();
+    pick(i);
+    city.reset();
+  },
+  group: (i) => {
+    const n = city.sites[i].name;
+    folder = folder === n ? null : n;
+    map();
+  },
+  visit: () => window.open(link(), '_blank', 'noopener,noreferrer'),
+  saveReport: () => {
+    download('impact.md', 'text/markdown', report());
+    popup.close();
+  },
+  html: () => {
+    download('map.html', 'text/html', portable());
+    popup.close();
+  },
+  png: () => {
+    city.draw(performance.now());
+    city.el.toBlob((b) => {
+      if (b) download('map.png', 'image/png', b);
+    });
+    popup.close();
+  },
+};
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-action]');
+  if (!b) return;
+  const key = b.dataset.action;
+  if (key.startsWith('example')) {
+    init(examples[Number(key.at(-1))]);
+    popup.close();
+    return;
+  }
+  if (['imports', 'users', 'tests', 'affected'].includes(key)) {
+    tab = key;
+    route = null;
+    refresh();
+    return;
+  }
+  actions[key]?.(Number(b.dataset.id));
+});
+$('repo').onclick = $('open').onclick = openRepo;
+$('search').onclick = search;
+$('export').onclick = exportMenu;
+$('help').onclick = guide;
+$('details').onclick = $('version').onclick = details;
+$('measure').onchange = (e) => {
+  metric = e.target.value;
+  map();
+};
+$('in').onclick = () => city.magnify(1.21);
+$('out').onclick = () => city.magnify(1 / 1.21);
+$('reset').onclick = () => {
+  folder = null;
+  city.reset();
+  map();
+};
+$('expand').onclick = () => document.body.classList.toggle('focus');
+$('directory').onchange = (e) => {
+  if (e.target.files.length) load('local', [...e.target.files]);
+  e.target.value = '';
+};
+$('archive').onchange = (e) => {
+  const f = e.target.files[0];
+  if (f) load('zip', f);
+  e.target.value = '';
+};
+$('patchfile').onchange = (e) => {
+  const f = e.target.files[0];
+  if (f) readDiff(f);
+  e.target.value = '';
+};
+city.onHover = (file, e) => {
+  if (!file || e?.pointerType === 'touch') {
+    tip.hidden = true;
+    return;
+  }
+  tip.innerHTML =
+    esc(file.path) +
+    '<small>' +
+    fmt(file.lines) +
+    ' lines · ' +
+    file.users.length +
+    ' direct importers</small>';
+  tip.hidden = false;
+  tip.style.left = Math.max(6, Math.min(e.offsetX + 16, city.w - tip.offsetWidth - 8)) + 'px';
+  tip.style.top = Math.max(4, e.offsetY - tip.offsetHeight - 14) + 'px';
+};
+if (matchMedia('(pointer:coarse)').matches || innerWidth < 640)
+  $('gestures').textContent = 'Drag to orbit · Pinch to zoom';
+document.addEventListener('keydown', (e) => {
+  if (popup.open || e.repeat) return;
+  const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && k === 'k') {
+    e.preventDefault();
+    search();
+    return;
+  }
+  if (e.altKey || e.ctrlKey || e.metaKey || (e.target.tagName === 'SELECT' && k !== 'escape')) return;
+  const fn = {
+    '/': search,
+    '?': guide,
+    r: () => $('reset').click(),
+    i: () => startImpact(),
+    d: () => diff(),
+    f: () => $('expand').click(),
+    escape: () => {
+      if (document.body.classList.contains('focus')) document.body.classList.remove('focus');
+      else if (changing) pick(focusId, true);
+      else $('reset').click();
+    },
+  }[k];
+  if (fn) {
+    e.preventDefault();
+    fn();
+  }
+});
+window.addEventListener('dragover', (e) => {
+  if (e.dataTransfer.types.includes('Files')) {
+    e.preventDefault();
+    if (!popup.open) document.body.classList.add('drag');
+  }
+});
+window.addEventListener('dragleave', (e) => {
+  if (!e.relatedTarget) document.body.classList.remove('drag');
+});
+window.addEventListener('drop', (e) => {
+  e.preventDefault();
+  document.body.classList.remove('drag');
+  const f = e.dataTransfer.files[0];
+  if (!f) return;
+  if (/\.zip$/i.test(f.name)) load('zip', f);
+  else if (/\.(diff|patch|txt)$/i.test(f.name)) readDiff(f);
+  else say('Drop a .zip, .diff or .patch file');
+});
+init(imported || (location.search === '?demo=pr' ? examples.find((e) => e.pr) : null) || examples[0]);
+city.draw(0);
+</script>
+</body></html>

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c0f14">
+<meta name="description" content="Explore code as a 3D city. Select files or drop a Git diff to trace downstream imports, find candidate tests and export a review report.">
+<meta property="og:title" content="RepoScope · See what a pull request touches">
+<meta property="og:description" content="Turn a repository into a 3D city and trace changes from source files to tests.">
+<meta property="og:image" content="https://rahulwaskale99.github.io/reposcope/images/map-overview.jpg">
+<meta name="author" content="rahulwaskel">
+<title>RepoScope · Interactive code maps</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%235aebc4' d='m16 1 15 8-15 8L1 9zM1 14l15 8 15-8v5l-15 8-15-8z'/%3E%3C/svg%3E">
+<style>/*STYLES*/</style>
+</head>
+<body>
+<header>
+ <a id="brand" href="https://github.com/rahulwaskale99/reposcope" target="_blank" rel="noopener">
+ <svg viewBox="0 0 34 34" class="mark" aria-hidden="true"><path d="M17 1 33 9 17 17 1 9Z" fill="#72f4ce"/><path d="M1 13 17 21 33 13V18L17 26 1 18Z" fill="#45d5b0"/><path d="M1 22 17 30 33 22V26L17 34 1 26Z" fill="#26977e"/></svg>RepoScope</a>
+ <span class="divider"></span>
+ <button id="repo" class="plain" title="Switch repository"><i data-i="repo"></i><span id="repoName"></span><i data-i="down"></i></button>
+ <div class="spacer"></div>
+ <button class="search" id="search" aria-label="Search files"><i data-i="search"></i><span>Find a file…</span><kbd>/</kbd></button>
+ <a class="btn git" href="https://github.com/rahulwaskale99/reposcope" target="_blank" rel="noopener" aria-label="RepoScope on GitHub"><i data-i="github"></i><span>GitHub</span></a>
+ <button class="mint" id="open"><i data-i="plus"></i><span>Open repo</span></button>
+</header>
+<main>
+ <section id="stage" aria-label="Interactive repository map">
+  <canvas id="city" aria-label="3D code city. Each building represents a source file. Use Find a file to navigate by keyboard."></canvas>
+  <div class="hud">
+   <div class="overview"><div class="line"><h1 id="mode">Code city</h1><button id="version" class="badge" title="Map details"></button></div><div id="stats"></div></div>
+   <div class="actions">
+    <label id="legend" class="control"><i data-i="height"></i><span>Height</span>
+    <select id="measure" aria-label="Building height"><option value="lines">Lines</option><option value="users">Used by</option></select><i data-i="down"></i></label>
+    <button id="export" title="Export map or report" aria-label="Export"><i data-i="download"></i><span>Export</span></button>
+   </div>
+  </div>
+  <div id="tooltip" hidden></div>
+  <div class="nav">
+    <button class="plain" id="in" aria-label="Zoom in" title="Zoom in"><i data-i="plus"></i></button>
+    <button class="plain" id="out" aria-label="Zoom out" title="Zoom out"><i data-i="minus"></i></button>
+    <button class="plain" id="reset" aria-label="Reset view" title="Reset map (R)"><i data-i="fit"></i></button>
+    <button class="plain" id="expand" aria-label="Toggle map focus" title="Toggle map focus (F)"><i data-i="expand"></i></button>
+  </div>
+  <div class="foot">
+   <div id="groups"></div>
+   <div id="impactKey" hidden><span><b style="--c:#ffb35b"></b>Changed</span><span><b style="--c:#f5827f"></b>Downstream</span><span><b style="--c:#b89cff"></b>Tests</span></div>
+   <div id="hint"><i data-i="mouse"></i><span id="gestures">Drag to orbit &nbsp; · &nbsp; Shift + drag to pan &nbsp; · &nbsp; Scroll to zoom</span></div>
+  </div>
+ </section>
+ <aside id="info" aria-label="File inspector"></aside>
+</main>
+<footer>
+ <button id="details" class="plain"><span id="pulse"></span><span id="status"></span><i data-i="info"></i></button>
+ <span class="spacer"></span>
+ <a id="author" href="https://github.com/rahulwaskale99" target="_blank" rel="noopener">Built by <strong>rahulwaskel</strong></a>
+ <button class="plain" id="help" title="Guide and shortcuts" aria-label="Guide"><i data-i="help"></i></button>
+</footer>
+<dialog id="popup"><div class="modalTop"><h2 id="heading"></h2><button class="plain" id="close" aria-label="Close"><i data-i="close"></i></button></div><div id="contents"></div></dialog>
+<input type="file" multiple webkitdirectory hidden id="directory">
+<input type="file" accept=".zip" hidden id="archive">
+<input type="file" accept=".diff,.patch,.txt" hidden id="patchfile">
+<div id="toast" role="status"></div>
+<div id="drop">Drop a ZIP, patch or diff</div>
+<noscript>Enable JavaScript to explore this code map.</noscript>
+<script type="application/json" id="examples">__EXAMPLES__</script>
+<script type="application/json" id="snapshot">null</script>
+<script>/*CODE*/</script>
+</body></html>

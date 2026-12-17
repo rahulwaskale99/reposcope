@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.jpg binary
+*.png binary
+*.gif binary
+index.html linguist-generated=true
+src/examples.json linguist-generated=true
