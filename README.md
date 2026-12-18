@@ -1,3 +1,5 @@
+<p align="center"><a href="https://github.com/rahulwaskale99"><img src="https://raw.githubusercontent.com/rahulwaskale99/rahulwaskale99/main/gallery/signature.svg" width="145" alt="waskel_ji"></a><br><sub>reposcope &nbsp; · &nbsp; <a href="https://rahulwaskale99.github.io/stressframe/?guide=reposcope">Quick start &amp; optional AI help</a></sub></p>
+
 # RepoScope
 
 **Paste a GitHub pull request. See which files depend on the change, then follow the import chain to a test.**
@@ -6,7 +8,7 @@
 
 [![RepoScope rotating the Axios code map, highlighting downstream files and tracing a test back to lib/utils.js](https://rahulwaskale99.github.io/reposcope/images/demo.gif)](https://rahulwaskale99.github.io/reposcope/)
 
-Built by [rahulwaskel](https://github.com/rahulwaskale99). No sign-in, API key, package install or server required for local analysis.
+Built by [waskel_ji](https://github.com/rahulwaskale99). No sign-in, API key, package install or server required for local analysis.
 
 ## Try a review in 30 seconds
 

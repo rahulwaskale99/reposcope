@@ -2,7 +2,7 @@
   "name": "reposcope",
   "version": "1.0.0",
   "private": true,
-  "author": "rahulwaskel",
+  "author": "waskel_ji",
   "description": "Inspect a codebase as a 3D city and trace a pull request to candidate tests.",
   "scripts": {
     "build": "node build.cjs",
